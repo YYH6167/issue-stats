@@ -183,7 +183,7 @@
       </div>
       <div class="card">
         <h2>成员列表</h2>
-        <table><thead><tr><th>用户名</th><th>显示名</th><th>角色</th></tr></thead><tbody id="userBody"></tbody></table>
+        <table><thead><tr><th>用户名</th><th>显示名</th><th>角色</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table>
       </div>
     </div>
   </div>
@@ -304,7 +304,7 @@ async function loadRecords(silent){
     const tr=document.createElement('tr');
     const imgs=r.images.map(fn=>`<img class="mini-img" src="/uploads/${fn}" onclick="zoom('/uploads/${fn}')">`).join('');
     const tag=r.issue_type==='拦截'?'<span class="tag intercept">拦截</span>':'<span class="tag other">其他</span>';
-    const canEdit=me.role==='admin'||r.created_by===me.username;
+    const canEdit=true; // 登录成员均可编辑任意记录
     const canDel=me.role==='admin';
     tr.innerHTML=`<td>${esc(r.order_no)}</td><td>${tag}</td><td>${r.amount!=null?('¥'+Number(r.amount).toFixed(2)):'-'}</td>
       <td>${imgs||'-'}</td><td>${esc(r.remark)||'-'}</td><td>${esc(r.created_by)}</td><td>${r.created_at}</td>
@@ -408,9 +408,44 @@ async function loadUsers(){
   const body=document.getElementById('userBody');body.innerHTML='';
   rows.forEach(u=>{
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${esc(u.username)}</td><td>${esc(u.display_name)||'-'}</td><td>${u.role==='admin'?'管理员':'成员'}</td>`;
+    const isSelf = me && u.id===me.id;
+    const isAdmin = u.role==='admin';
+    let ops='';
+    if(!isSelf){
+      ops+=`<button class="ghost sm" onclick="toggleRole(${u.id},'${isAdmin?'member':'admin'}')">${isAdmin?'降为成员':'设为管理员'}</button> `;
+      ops+=`<button class="ghost sm" onclick="resetPwd(${u.id})">重置密码</button> `;
+      ops+=`<button class="ghost sm" onclick="renameUser(${u.id})">改显示名</button> `;
+      if(!isAdmin) ops+=`<button class="danger sm" onclick="delUser(${u.id})">删除</button>`;
+    }else{
+      ops='<span style="color:var(--sub)">（当前账号）</span>';
+    }
+    tr.innerHTML=`<td>${esc(u.username)}</td><td>${esc(u.display_name)||'-'}</td><td>${isAdmin?'管理员':'成员'}</td><td class="row-actions">${ops}</td>`;
     body.appendChild(tr);
   });
+}
+async function delUser(id){
+  if(!confirm('确认删除这个账号？删除后无法登录。'))return;
+  try{ await api('/api/users/'+id,{method:'DELETE'}); loadUsers(); }
+  catch(e){ alert(e.message); }
+}
+async function toggleRole(id,role){
+  const txt=role==='admin'?'设为管理员（可导出、删除记录）':'降回普通成员（不能导出）';
+  if(!confirm('确认'+txt+'？'))return;
+  try{ await api('/api/users/'+id+'/role',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})}); loadUsers(); }
+  catch(e){ alert(e.message); }
+}
+async function resetPwd(id){
+  const p=prompt('请输入新密码（至少4位）：');
+  if(p===null)return;
+  if(p.length<4){alert('密码至少4位');return;}
+  try{ await api('/api/users/'+id+'/password',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})}); alert('密码已重置'); }
+  catch(e){ alert(e.message); }
+}
+async function renameUser(id){
+  const n=prompt('请输入新的显示名：');
+  if(n===null)return;
+  try{ await api('/api/users/'+id+'/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:n.trim()})}); loadUsers(); }
+  catch(e){ alert(e.message); }
 }
 // 切到管理页时拉取
 const _switchTab=switchTab;
