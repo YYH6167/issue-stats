@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>问题统计系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--line:#e6e9ef;--txt:#1f2937;--sub:#6b7280;--brand:#2563eb;--ok:#16a34a;--warn:#f59e0b;--danger:#ef4444;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+  /* 登录页 */
+  #loginPage{min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .login-box{background:var(--card);padding:36px;width:360px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+  .login-box h1{font-size:20px;margin-bottom:20px;text-align:center}
+  .field{margin-bottom:14px}
+  .field label{display:block;margin-bottom:6px;color:var(--sub)}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+  textarea{resize:vertical;min-height:70px}
+  button{cursor:pointer;border:none;border-radius:8px;padding:10px 16px;font-size:14px;background:var(--brand);color:#fff}
+  button.ghost{background:#fff;color:var(--txt);border:1px solid var(--line)}
+  button.danger{background:var(--danger)}
+  button.sm{padding:6px 10px;font-size:13px}
+  .err{color:var(--danger);margin-top:8px;min-height:18px;font-size:13px}
+  /* 主界面 */
+  #appPage{display:none;min-height:100vh}
+  header{background:var(--card);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px}
+  .userbox{display:flex;align-items:center;gap:12px}
+  .wrap{max-width:1100px;margin:20px auto;padding:0 16px}
+  .card{background:var(--card);border-radius:12px;padding:20px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .card h2{font-size:16px;margin-bottom:14px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .stat{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .stat .num{font-size:28px;font-weight:700;margin-top:4px}
+  .stat .label{color:var(--sub)}
+  .charts{display:grid;grid-template-columns:1fr 1.4fr;gap:18px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .form-grid .full{grid-column:1/-1}
+  .radio-row{display:flex;gap:16px;padding-top:6px}
+  .radio-row label{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .thumb-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .thumb{position:relative;width:72px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .thumb img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+  .thumb .rm{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;width:20px;height:20px;line-height:18px;text-align:center;font-size:12px;cursor:pointer}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .toolbar input,.toolbar select{width:auto}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--sub);font-weight:600;background:#fafbfc}
+  .tag{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px}
+  .tag.intercept{background:#fef3c7;color:#b45309}
+  .tag.other{background:#dbeafe;color:#1d4ed8}
+  .mini-img{width:48px;height:48px;object-fit:cover;border-radius:6px;cursor:zoom-in;margin-right:4px}
+  .row-actions{display:flex;gap:6px}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal{background:#fff;border-radius:14px;padding:24px;width:560px;max-width:92vw;max-height:88vh;overflow:auto}
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:100;cursor:zoom-out}
+  .lightbox img{max-width:92vw;max-height:92vh;border-radius:8px}
+  .tab-bar{display:flex;gap:8px;margin-bottom:16px}
+  .tab-bar button{background:#fff;color:var(--sub);border:1px solid var(--line)}
+  .tab-bar button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .hidden{display:none!important}
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="loginPage">
+  <div class="login-box">
+    <h1>问题统计系统</h1>
+    <div class="field"><label>账号</label><input id="loginUser" placeholder="用户名"></div>
+    <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="密码"></div>
+    <button style="width:100%" onclick="login()">登 录</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="appPage">
+  <header>
+    <h1>问题统计系统</h1>
+    <div class="userbox">
+      <span id="whoami"></span>
+      <button class="ghost sm" onclick="logout()">退出</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="tab-bar">
+      <button class="active" onclick="switchTab('entry',this)">录入 / 记录</button>
+      <button onclick="switchTab('stats',this)">统计看板</button>
+      <button id="adminTab" class="hidden" onclick="switchTab('admin',this)">成员管理</button>
+    </div>
+
+    <!-- 录入 + 列表 -->
+    <div id="tab-entry">
+      <div class="card">
+        <h2>新增记录</h2>
+        <form id="entryForm">
+          <div class="form-grid">
+            <div class="field">
+              <label>订单号（必填）</label>
+              <input id="fOrder" placeholder="输入订单号">
+            </div>
+            <div class="field">
+              <label>问题类型（必选）</label>
+              <div class="radio-row">
+                <label><input type="radio" name="issue" value="拦截" onchange="onTypeChange()"> 拦截</label>
+                <label><input type="radio" name="issue" value="其他" onchange="onTypeChange()"> 其他</label>
+              </div>
+            </div>
+            <div class="field" id="amountField" style="display:none">
+              <label>金额（选择“其他”时必填）</label>
+              <input id="fAmount" type="number" step="0.01" placeholder="金额">
+            </div>
+            <div class="field">
+              <label>图片附件（可多选）</label>
+              <input id="fImages" type="file" accept="image/*" multiple>
+              <div class="thumb-row" id="previewRow"></div>
+            </div>
+            <div class="field full">
+              <label>备注（选填）</label>
+              <textarea id="fRemark" placeholder="补充说明"></textarea>
+            </div>
+          </div>
+          <div style="margin-top:14px;display:flex;gap:10px">
+            <button type="submit">提交记录</button>
+            <button type="reset" class="ghost" onclick="resetForm()">清空</button>
+          </div>
+          <div class="err" id="formErr"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>记录列表</h2>
+        <div class="toolbar">
+          <select id="filterType" onchange="loadRecords()">
+            <option value="">全部类型</option>
+            <option value="拦截">拦截</option>
+            <option value="其他">其他</option>
+          </select>
+          <input id="searchBox" placeholder="搜索订单号 / 备注" oninput="loadRecords()" style="min-width:200px">
+          <button class="ghost sm" onclick="loadRecords()">刷新</button>
+          <button class="ghost sm hidden" id="exportBtn" onclick="exportCsv()">导出 CSV</button>
+          <span style="color:var(--sub);margin-left:auto" id="syncHint"></span>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>订单号</th><th>问题</th><th>金额</th><th>图片</th><th>备注</th><th>录入人</th><th>时间</th><th>操作</th></tr></thead>
+            <tbody id="recordBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 统计 -->
+    <div id="tab-stats" class="hidden">
+      <div class="stats">
+        <div class="stat"><div class="label">全部记录</div><div class="num" id="stTotal">0</div></div>
+        <div class="stat"><div class="label">拦截</div><div class="num" style="color:var(--warn)" id="stIntercept">0</div></div>
+        <div class="stat"><div class="label">其他</div><div class="num" style="color:var(--brand)" id="stOther">0</div></div>
+        <div class="stat"><div class="label">其他金额合计</div><div class="num" style="color:var(--ok)" id="stAmount">¥0</div></div>
+      </div>
+      <div class="charts" style="margin-top:18px">
+        <div class="card"><h2>类型分布</h2><canvas id="pieChart" height="220"></canvas></div>
+        <div class="card"><h2>其他 · 按订单号金额</h2><canvas id="barChart" height="220"></canvas></div>
+      </div>
+    </div>
+
+    <!-- 成员管理 -->
+    <div id="tab-admin" class="hidden">
+      <div class="card">
+        <h2>新增成员账号</h2>
+        <div class="form-grid">
+          <div class="field"><label>用户名</label><input id="newUser"></div>
+          <div class="field"><label>密码</label><input id="newPass" type="password"></div>
+          <div class="field"><label>显示名（选填）</label><input id="newName"></div>
+        </div>
+        <button class="sm" onclick="createUser()">创建成员</button>
+        <div class="err" id="userErr"></div>
+      </div>
+      <div class="card">
+        <h2>成员列表</h2>
+        <table><thead><tr><th>用户名</th><th>显示名</th><th>角色</th></tr></thead><tbody id="userBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="editMask">
+  <div class="modal">
+    <h2 style="margin-bottom:14px">编辑记录</h2>
+    <div class="field"><label>订单号</label><input id="eOrder"></div>
+    <div class="field"><label>问题类型</label>
+      <div class="radio-row">
+        <label><input type="radio" name="eissue" value="拦截" onchange="onEType()"> 拦截</label>
+        <label><input type="radio" name="eissue" value="其他" onchange="onEType()"> 其他</label>
+      </div>
+    </div>
+    <div class="field" id="eAmountField" style="display:none"><label>金额</label><input id="eAmount" type="number" step="0.01"></div>
+    <div class="field"><label>新增图片</label><input id="eImages" type="file" accept="image/*" multiple></div>
+    <div class="thumb-row" id="ePreview"></div>
+    <div class="field"><label>备注</label><textarea id="eRemark"></textarea></div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button onclick="saveEdit()">保存</button>
+      <button class="ghost" onclick="closeEdit()">取消</button>
+    </div>
+    <div class="err" id="editErr"></div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.style.display='none'"><img id="lightboxImg"></div>
+
+<script>
+let me=null, pie=null, bar=null, editingId=null, keepImages=[];
+
+async function api(url, opts={}){
+  const r=await fetch(url, opts);
+  if(r.status===401){ location.reload(); throw new Error('未登录'); }
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||'请求失败');
+  return data;
+}
+
+async function login(){
+  const username=document.getElementById('loginUser').value.trim();
+  const password=document.getElementById('loginPass').value;
+  try{
+    const {user}=await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+    me=user; enterApp();
+  }catch(e){ document.getElementById('loginErr').textContent=e.message; }
+}
+async function logout(){ await api('/api/logout',{method:'POST'}); location.reload(); }
+
+function enterApp(){
+  document.getElementById('loginPage').style.display='none';
+  document.getElementById('appPage').style.display='block';
+  document.getElementById('whoami').textContent=`${me.display_name||me.username}（${me.role==='admin'?'管理员':'成员'}）`;
+  if(me.role==='admin') document.getElementById('adminTab').classList.remove('hidden');
+  if(me.role==='admin') document.getElementById('exportBtn').classList.remove('hidden');
+  loadRecords(); loadStats();
+  setInterval(()=>{ loadRecords(true); loadStats(); },5000); // 5秒轮询同步
+}
+
+function switchTab(name,btn){
+  ['entry','stats','admin'].forEach(t=>document.getElementById('tab-'+t).classList.add('hidden'));
+  document.getElementById('tab-'+name).classList.remove('hidden');
+  document.querySelectorAll('.tab-bar button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// 录入表单
+function onTypeChange(){
+  const v=document.querySelector('input[name=issue]:checked');
+  document.getElementById('amountField').style.display=(v&&v.value==='其他')?'block':'none';
+}
+let pendingFiles=[];
+document.getElementById('fImages').addEventListener('change',e=>{
+  pendingFiles=[...e.target.files];
+  const row=document.getElementById('previewRow'); row.innerHTML='';
+  pendingFiles.forEach(f=>{
+    const url=URL.createObjectURL(f);
+    const div=document.createElement('div');div.className='thumb';
+    div.innerHTML=`<img src="${url}" onclick="zoom('${url}')">`;
+    row.appendChild(div);
+  });
+});
+
+document.getElementById('entryForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const err=document.getElementById('formErr'); err.textContent='';
+  const order_no=document.getElementById('fOrder').value.trim();
+  const type=document.querySelector('input[name=issue]:checked');
+  const amount=document.getElementById('fAmount').value;
+  const remark=document.getElementById('fRemark').value;
+  if(!order_no){err.textContent='订单号必填';return;}
+  if(!type){err.textContent='请选择问题类型';return;}
+  if(type.value==='其他'&&isNaN(parseFloat(amount))){err.textContent='选择“其他”时必须填写有效金额';return;}
+  const fd=new FormData();
+  fd.append('order_no',order_no); fd.append('issue_type',type.value);
+  if(type.value==='其他') fd.append('amount',amount);
+  fd.append('remark',remark);
+  pendingFiles.forEach(f=>fd.append('images',f));
+  try{
+    await api('/api/records',{method:'POST',body:fd});
+    resetForm(); loadRecords(); loadStats();
+  }catch(e){err.textContent=e.message;}
+});
+function resetForm(){
+  document.getElementById('entryForm').reset(); pendingFiles=[];
+  document.getElementById('previewRow').innerHTML=''; onTypeChange();
+}
+
+// 列表
+async function loadRecords(silent){
+  const type=document.getElementById('filterType').value;
+  const q=document.getElementById('searchBox').value.trim();
+  const params=new URLSearchParams(); if(type)params.set('type',type); if(q)params.set('q',q);
+  const rows=await api('/api/records?'+params);
+  const body=document.getElementById('recordBody'); body.innerHTML='';
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    const imgs=r.images.map(fn=>`<img class="mini-img" src="/uploads/${fn}" onclick="zoom('/uploads/${fn}')">`).join('');
+    const tag=r.issue_type==='拦截'?'<span class="tag intercept">拦截</span>':'<span class="tag other">其他</span>';
+    const canEdit=me.role==='admin'||r.created_by===me.username;
+    const canDel=me.role==='admin';
+    tr.innerHTML=`<td>${esc(r.order_no)}</td><td>${tag}</td><td>${r.amount!=null?('¥'+Number(r.amount).toFixed(2)):'-'}</td>
+      <td>${imgs||'-'}</td><td>${esc(r.remark)||'-'}</td><td>${esc(r.created_by)}</td><td>${r.created_at}</td>
+      <td class="row-actions">${canEdit?`<button class="ghost sm" onclick="openEdit(${r.id})">编辑</button>`:''}
+      ${canDel?`<button class="danger sm" onclick="delRec(${r.id})">删除</button>`:''}</td>`;
+    body.appendChild(tr);
+  });
+  if(silent) document.getElementById('syncHint').textContent='已同步 '+new Date().toLocaleTimeString();
+}
+
+// 编辑
+let curRow=null;
+async function openEdit(id){
+  const rows=await api('/api/records');
+  curRow=rows.find(r=>r.id===id); if(!curRow)return;
+  editingId=id; keepImages=[...curRow.images];
+  document.getElementById('eOrder').value=curRow.order_no;
+  document.querySelector(`input[name=eissue][value=${curRow.issue_type}]`).checked=true;
+  onEType();
+  document.getElementById('eAmount').value=curRow.amount??'';
+  document.getElementById('eRemark').value=curRow.remark||'';
+  renderEPreview();
+  document.getElementById('editMask').style.display='flex';
+}
+function onEType(){
+  const v=document.querySelector('input[name=eissue]:checked');
+  document.getElementById('eAmountField').style.display=(v&&v.value==='其他')?'block':'none';
+}
+function renderEPreview(){
+  const row=document.getElementById('ePreview'); row.innerHTML='';
+  keepImages.forEach((fn,i)=>{
+    const div=document.createElement('div');div.className='thumb';
+    div.innerHTML=`<img src="/uploads/${fn}" onclick="zoom('/uploads/${fn}')"><div class="rm" onclick="removeKeep(${i})">×</div>`;
+    row.appendChild(div);
+  });
+}
+function removeKeep(i){ keepImages.splice(i,1); renderEPreview(); }
+async function saveEdit(){
+  const err=document.getElementById('editErr'); err.textContent='';
+  const order_no=document.getElementById('eOrder').value.trim();
+  const type=document.querySelector('input[name=eissue]:checked');
+  const amount=document.getElementById('eAmount').value;
+  if(!order_no){err.textContent='订单号必填';return;}
+  if(!type){err.textContent='请选择问题类型';return;}
+  if(type.value==='其他'&&isNaN(parseFloat(amount))){err.textContent='选择“其他”时必须填写有效金额';return;}
+  const fd=new FormData();
+  fd.append('order_no',order_no); fd.append('issue_type',type.value);
+  if(type.value==='其他') fd.append('amount',amount);
+  fd.append('remark',document.getElementById('eRemark').value);
+  fd.append('keep_images',JSON.stringify(keepImages));
+  [...document.getElementById('eImages').files].forEach(f=>fd.append('images',f));
+  try{
+    await api('/api/records/'+editingId,{method:'PUT',body:fd});
+    closeEdit(); loadRecords(); loadStats();
+  }catch(e){err.textContent=e.message;}
+}
+function closeEdit(){document.getElementById('editMask').style.display='none';}
+async function delRec(id){
+  if(!confirm('确认删除这条记录？'))return;
+  await api('/api/records/'+id,{method:'DELETE'});
+  loadRecords(); loadStats();
+}
+
+// 统计
+async function loadStats(){
+  const s=await api('/api/stats');
+  document.getElementById('stTotal').textContent=s.total;
+  document.getElementById('stIntercept').textContent=s.intercept;
+  document.getElementById('stOther').textContent=s.other;
+  document.getElementById('stAmount').textContent='¥'+Number(s.amountSum).toFixed(2);
+  const pieData=[s.intercept,s.other];
+  if(pie){pie.data.datasets[0].data=pieData;pie.update();}
+  else{
+    pie=new Chart(document.getElementById('pieChart'),{type:'doughnut',
+      data:{labels:['拦截','其他'],datasets:[{data:pieData,backgroundColor:['#f59e0b','#2563eb']}]},
+      options:{plugins:{legend:{position:'bottom'}}}});
+  }
+  const labels=s.byOrder.map(x=>x.order_no), vals=s.byOrder.map(x=>x.s);
+  if(bar){bar.data.labels=labels;bar.data.datasets[0].data=vals;bar.update();}
+  else{
+    bar=new Chart(document.getElementById('barChart'),{type:'bar',
+      data:{labels,datasets:[{label:'金额',data:vals,backgroundColor:'#2563eb'}]},
+      options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+  }
+}
+
+// 成员管理
+async function createUser(){
+  const err=document.getElementById('userErr');err.textContent='';
+  const username=document.getElementById('newUser').value.trim();
+  const password=document.getElementById('newPass').value;
+  const display_name=document.getElementById('newName').value.trim();
+  try{
+    await api('/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password,display_name})});
+    document.getElementById('newUser').value='';document.getElementById('newPass').value='';document.getElementById('newName').value='';
+    loadUsers();
+  }catch(e){err.textContent=e.message;}
+}
+async function loadUsers(){
+  const rows=await api('/api/users');
+  const body=document.getElementById('userBody');body.innerHTML='';
+  rows.forEach(u=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(u.username)}</td><td>${esc(u.display_name)||'-'}</td><td>${u.role==='admin'?'管理员':'成员'}</td>`;
+    body.appendChild(tr);
+  });
+}
+// 切到管理页时拉取
+const _switchTab=switchTab;
+switchTab=function(name,btn){_switchTab(name,btn); if(name==='admin')loadUsers();};
+
+function exportCsv(){window.location='/api/export';}
+function zoom(src){document.getElementById('lightboxImg').src=src;document.getElementById('lightbox').style.display='flex';}
+function esc(v){return String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// 启动
+(async()=>{
+  const {user}=await api('/api/me');
+  if(user){me=user;enterApp();}
+})();
+</script>
+</body>
+</html>

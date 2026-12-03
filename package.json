@@ -1,0 +1,20 @@
+{
+  "name": "issue-app",
+  "version": "1.0.0",
+  "description": "多人实时同步问题统计系统（订单号/拦截·其他/金额/图片/备注）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "multer": "^2.5.0"
+  }
+}
