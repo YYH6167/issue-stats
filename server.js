@@ -98,8 +98,7 @@ app.post('/api/login', (req, res) => {
     return res.status(401).json({ error: '账号或密码错误' });
   }
   req.session.user = { id: user.id, username: user.username, role: user.role, display_name: user.display_name };
-  res.json({ user: req.session.user });
-});
+  res.json({ user: req.session.user });});
 
 app.post('/api/logout', (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
@@ -126,6 +125,53 @@ app.post('/api/users', requireAdmin, (req, res) => {
 app.get('/api/users', requireAdmin, (req, res) => {
   const rows = db.prepare("SELECT id, username, role, display_name, created_at FROM users ORDER BY id").all();
   res.json(rows);
+});
+
+// 管理员：删除成员（不能删自己、不能删最后一个管理员）
+app.delete('/api/users/:id', requireAdmin, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: '账号不存在' });
+  if (target.id === req.session.user.id) return res.status(400).json({ error: '不能删除自己' });
+  if (target.role === 'admin') {
+    const adminCount = db.prepare("SELECT COUNT(*) c FROM users WHERE role='admin'").get().c;
+    if (adminCount <= 1) return res.status(400).json({ error: '至少要保留一个管理员' });
+  }
+  db.prepare('DELETE FROM users WHERE id=?').run(target.id);
+  res.json({ ok: true });
+});
+
+// 管理员：修改角色（设为/取消管理员）
+app.put('/api/users/:id/role', requireAdmin, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: '账号不存在' });
+  const { role } = req.body;
+  if (!['admin', 'member'].includes(role)) return res.status(400).json({ error: '角色只能是 admin 或 member' });
+  if (target.role === 'admin' && role === 'member') {
+    const adminCount = db.prepare("SELECT COUNT(*) c FROM users WHERE role='admin'").get().c;
+    if (adminCount <= 1) return res.status(400).json({ error: '至少要保留一个管理员' });
+  }
+  db.prepare('UPDATE users SET role=? WHERE id=?').run(role, target.id);
+  res.json({ ok: true });
+});
+
+// 管理员：重置成员密码
+app.put('/api/users/:id/password', requireAdmin, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: '账号不存在' });
+  const { password } = req.body;
+  if (!password || String(password).length < 4) return res.status(400).json({ error: '密码至少 4 位' });
+  const hash = bcrypt.hashSync(password, 10);
+  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hash, target.id);
+  res.json({ ok: true });
+});
+
+// 管理员：修改显示名
+app.put('/api/users/:id/profile', requireAdmin, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: '账号不存在' });
+  const { display_name } = req.body;
+  db.prepare('UPDATE users SET display_name=? WHERE id=?').run(display_name || target.username, target.id);
+  res.json({ ok: true });
 });
 
 // ---------- 记录接口 ----------
@@ -159,9 +205,6 @@ app.post('/api/records', requireLogin, upload.array('images', 6), (req, res) => 
 app.put('/api/records/:id', requireLogin, upload.array('images', 6), (req, res) => {
   const rec = db.prepare('SELECT * FROM records WHERE id=?').get(req.params.id);
   if (!rec) return res.status(404).json({ error: '记录不存在' });
-  const isAdmin = req.session.user.role === 'admin';
-  const isOwner = rec.created_by === req.session.user.username;
-  if (!isAdmin && !isOwner) return res.status(403).json({ error: '只能编辑自己的记录' });
 
   const { order_no, issue_type, amount, remark, keep_images } = req.body;
   if (!order_no || !order_no.trim()) return res.status(400).json({ error: '订单号必填' });
