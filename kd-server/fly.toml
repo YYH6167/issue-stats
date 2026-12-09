@@ -1,0 +1,26 @@
+# Fly.io 部署配置（把 app 名字改成你自己的，再 fly deploy）
+app = "kd-issue-server"
+primary_region = "hkg"          # 香港，国内访问延迟最低；可选 nrt / sin
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "3000"
+  DATA_DIR = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[mounts]]
+  source = "kd_data"            # 对应 fly volumes create kd_data
+  destination = "/data"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256

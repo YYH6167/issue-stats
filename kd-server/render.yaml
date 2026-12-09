@@ -1,0 +1,14 @@
+# Render 一键蓝图：GitHub 仓库根目录放这个文件，Render 里选 Blueprint 即可
+services:
+  - type: web
+    name: kd-issue-server
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: kd-data
+      mountPath: /data
+      sizeGB: 1

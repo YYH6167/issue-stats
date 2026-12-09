@@ -1,0 +1,7 @@
+# 运行时数据（绝不提交，里面有账号和记录）
+data/
+# 依赖与日志
+node_modules/
+*.log
+.env
+.DS_Store

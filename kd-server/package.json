@@ -1,0 +1,14 @@
+{
+  "name": "kd-issue-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "快递问题统计与账户管理系统（零依赖 Node.js 服务端）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "reset-owner": "node reset-owner.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
