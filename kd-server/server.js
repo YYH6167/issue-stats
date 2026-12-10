@@ -423,6 +423,36 @@ async function handleApi(p, u, req, res) {
   /* 当前用户 */
   if (p === '/api/me' && method === 'GET') return json(res, 200, { user: publicUser(me) });
 
+  /* 管理员：把整个数据目录打包下载（运维备份用，含 app.db / db.json / uploads） */
+  if (p === '/api/admin/backup.zip' && method === 'GET') {
+    if (!isAdmin(me)) return json(res, 403, { error: '需要管理员权限' });
+    const files = [];
+    const MAX = 300 * 1024 * 1024;
+    let total = 0;
+    (function walk(dir, prefix) {
+      let list = [];
+      try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+      for (const d of list) {
+        const full = path.join(dir, d.name);
+        const rel = prefix ? prefix + '/' + d.name : d.name;
+        if (d.isDirectory()) { walk(full, rel); continue; }
+        try {
+          const st = fs.statSync(full);
+          total += st.size;
+          if (total > MAX) return;
+          files.push({ name: rel, data: fs.readFileSync(full) });
+        } catch (e) {}
+      }
+    })(DATA, '');
+    const buf = makeZip(files);
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="kd-backup-${stamp()}.zip"; filename*=UTF-8''${encodeURIComponent('数据备份_' + stamp() + '.zip')}`,
+      'Content-Length': buf.length
+    });
+    return res.end(buf);
+  }
+
   /* 管理员：查看数据目录（运维排查用） */
   if (p === '/api/admin/files' && method === 'GET') {
     if (!isAdmin(me)) return json(res, 403, { error: '需要管理员权限' });
