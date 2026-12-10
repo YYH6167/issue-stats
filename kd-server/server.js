@@ -423,6 +423,43 @@ async function handleApi(p, u, req, res) {
   /* 当前用户 */
   if (p === '/api/me' && method === 'GET') return json(res, 200, { user: publicUser(me) });
 
+  /* 管理员：批量导入历史记录（保留原录入人、时间与图片） */
+  if (p === '/api/admin/import' && method === 'POST') {
+    if (!isAdmin(me)) return json(res, 403, { error: '需要管理员权限' });
+    const body = await readJson(req, 60 * 1024 * 1024);
+    const list = Array.isArray(body.records) ? body.records.slice(0, 1000) : [];
+    let added = 0, skipped = 0, failed = 0;
+    for (const item of list) {
+      const waybill = String(item.waybill || '').trim();
+      if (!waybill) { failed++; continue; }
+      if (DB.records.some(r => r.waybill.toLowerCase() === waybill.toLowerCase())) { skipped++; continue; }
+      const issue = item.issue === '拦截' ? '拦截' : '其他';
+      let amount = null;
+      if (item.amount !== null && item.amount !== undefined && item.amount !== '') {
+        const n = Number(item.amount);
+        amount = isFinite(n) ? Math.max(0, Math.round(n * 100) / 100) : null;
+      }
+      if (issue === '其他' && amount === null) amount = 0;
+      const images = [];
+      for (const d of (item.images || []).slice(0, 9)) {
+        try { if (typeof d === 'string' && d) images.push(saveImage({ dataUrl: d })); } catch (e) {}
+      }
+      const createdAt = Number(item.createdAt) > 0 ? Number(item.createdAt) : Date.now();
+      DB.records.push({
+        id: newId(), waybill, issue, amount,
+        remark: String(item.remark || '').slice(0, 500),
+        images,
+        createdBy: String(item.createdBy || me.id),
+        createdByName: String(item.createdByName || '导入'),
+        createdAt,
+        updatedAt: createdAt
+      });
+      added++;
+    }
+    saveNow();
+    return json(res, 200, { added, skipped, failed, total: DB.records.length });
+  }
+
   /* 管理员：把整个数据目录打包下载（运维备份用，含 app.db / db.json / uploads） */
   if (p === '/api/admin/backup.zip' && method === 'GET') {
     if (!isAdmin(me)) return json(res, 403, { error: '需要管理员权限' });
