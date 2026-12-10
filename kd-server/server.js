@@ -19,6 +19,39 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 fs.mkdirSync(UPLOADS, { recursive: true });
 
+/* ========================= 安全加固 ========================= */
+/* 访问口令：设置环境变量 ACCESS_PASSWORD 后，打开站点需先输入口令 */
+const ACCESS_PWD = (process.env.ACCESS_PASSWORD || '').trim();
+const ACCESS_TOKEN = ACCESS_PWD
+  ? crypto.createHash('sha256').update('kdacc:' + ACCESS_PWD).digest('hex')
+  : '';
+
+/* 登录失败限流：同一 IP 10 分钟内最多错 5 次，超过锁 10 分钟 */
+const LOGIN_MAX_FAIL = 5;
+const LOGIN_LOCK_MS = 10 * 60 * 1000;
+const loginFails = new Map();
+
+function clientIp(req) {
+  const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+function loginLockLeft(ip) {
+  const v = loginFails.get(ip);
+  if (!v || !v.until) return 0;
+  if (Date.now() < v.until) return Math.ceil((v.until - Date.now()) / 1000);
+  loginFails.delete(ip);
+  return 0;
+}
+function noteLoginFail(ip) {
+  const v = loginFails.get(ip) || { n: 0, until: 0 };
+  v.n += 1;
+  if (v.n >= LOGIN_MAX_FAIL) { v.until = Date.now() + LOGIN_LOCK_MS; v.n = 0; }
+  loginFails.set(ip, v);
+}
+function clearLoginFail(ip) {
+  loginFails.delete(ip);
+}
+
 /* ========================= 数据层 ========================= */
 let DB = { users: [], records: [], sessions: {} };
 if (fs.existsSync(DB_FILE)) {
@@ -364,9 +397,21 @@ async function handleApi(p, u, req, res) {
     const body = await readJson(req);
     const username = String(body.username || '').trim();
     const pwd = String(body.password || '');
+    /* 限流按「IP + 账号」组合计数，避免同一办公室里一个人输错把全员锁住 */
+    const key = clientIp(req) + '|' + username.toLowerCase();
+    const left = loginLockLeft(key);
+    if (left > 0) {
+      return json(res, 429, { error: `该账号密码错误次数过多，请 ${Math.ceil(left / 60)} 分钟后再试` });
+    }
     const user = DB.users.find(x => x.username.toLowerCase() === username.toLowerCase());
-    if (!user || !verifyPwd(pwd, user.password)) return json(res, 401, { error: '账号或密码错误' });
+    if (!user || !verifyPwd(pwd, user.password)) {
+      noteLoginFail(key);
+      const t = loginFails.get(key);
+      const tip = t && t.until ? '，该账号已暂时锁定 10 分钟' : `，还可尝试 ${LOGIN_MAX_FAIL - (t ? t.n : 0)} 次`;
+      return json(res, 401, { error: '账号或密码错误' + tip });
+    }
     if (!user.active) return json(res, 403, { error: '该账号已停用，请联系管理员' });
+    clearLoginFail(key);
     const token = createSession(user.id);
     res.setHeader('Set-Cookie', `sid=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 86400}`);
     return json(res, 200, { user: publicUser(user) });
@@ -377,6 +422,37 @@ async function handleApi(p, u, req, res) {
 
   /* 当前用户 */
   if (p === '/api/me' && method === 'GET') return json(res, 200, { user: publicUser(me) });
+
+  /* 管理员：查看数据目录（运维排查用） */
+  if (p === '/api/admin/files' && method === 'GET') {
+    if (!isAdmin(me)) return json(res, 403, { error: '需要管理员权限' });
+    let items = [];
+    try {
+      items = fs.readdirSync(DATA).map(n => {
+        const f = path.join(DATA, n);
+        let size = null, isDir = false;
+        try { const st = fs.statSync(f); size = st.size; isDir = st.isDirectory(); } catch (e) {}
+        return { name: n, size, isDir };
+      });
+    } catch (e) {}
+    return json(res, 200, { dir: DATA, items });
+  }
+
+  /* 管理员：下载数据目录里的单个文件（运维排查用） */
+  if (p === '/api/admin/file' && method === 'GET') {
+    if (!isAdmin(me)) return json(res, 403, { error: '需要管理员权限' });
+    const name = String(u.searchParams.get('name') || '').replace(/[^\w.\-]/g, '');
+    if (!name) return json(res, 400, { error: '缺少文件名' });
+    const file = path.join(DATA, name);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return json(res, 404, { error: '文件不存在' });
+    const buf = fs.readFileSync(file);
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Content-Length': buf.length
+    });
+    return res.end(buf);
+  }
 
   if (p === '/api/logout' && method === 'POST') {
     const t = cookieOf(req, 'sid');
@@ -605,6 +681,77 @@ function userCounts() {
   };
 }
 
+/* ========================= 访问口令页 ========================= */
+function readRaw(req, limit = 16 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', c => {
+      size += c.length;
+      if (size > limit) { reject(new Error('请求内容过大')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function gateHtml(err) {
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>访问验证</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(900px 520px at 8% 0%,#dfe8ff 0%,rgba(223,232,255,0) 65%),#f3f5fa;
+font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;color:#141b2d}
+.card{width:360px;max-width:92vw;background:#fff;border-radius:16px;padding:32px 28px;box-shadow:0 12px 32px rgba(20,36,70,.07)}
+h1{margin:0 0 6px;font-size:20px;font-weight:700}
+p{margin:0 0 18px;font-size:13px;color:#6b7690}
+input{width:100%;height:42px;border:1px solid #e7ebf4;border-radius:10px;padding:0 12px;font-size:14px;outline:none}
+input:focus{border-color:#2a5cf6;box-shadow:0 0 0 3px rgba(42,92,246,.12)}
+button{width:100%;height:44px;margin-top:14px;border:0;border-radius:10px;background:#2a5cf6;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+button:hover{background:#1d4ae8}
+.err{margin-top:12px;font-size:13px;color:#e5453c}
+</style></head><body>
+<div class="card">
+  <h1>访问验证</h1>
+  <p>请输入访问口令后继续</p>
+  <form method="POST" action="/gate">
+    <input name="password" type="password" placeholder="访问口令" autocomplete="off" autofocus />
+    <button type="submit">进 入</button>
+  </form>
+  ${err ? '<div class="err">口令不正确，请重试</div>' : ''}
+</div></body></html>`;
+}
+
+async function handleGate(req, res, hasErr) {
+  if (req.method === 'POST') {
+    let pwd = '';
+    const ct = String(req.headers['content-type'] || '');
+    try {
+      const raw = await readRaw(req);
+      if (ct.indexOf('application/json') >= 0) {
+        const o = JSON.parse(raw || '{}');
+        pwd = String(o.password || '');
+      } else {
+        const m = /(?:^|&)password=([^&]*)/.exec(raw);
+        pwd = m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+      }
+    } catch (e) { /* 忽略解析错误 */ }
+    if (pwd && pwd === ACCESS_PWD) {
+      res.writeHead(302, {
+        'Set-Cookie': `acc=${ACCESS_TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 86400}`,
+        'Location': '/'
+      });
+      return res.end();
+    }
+    res.writeHead(302, { 'Location': '/gate?e=1' });
+    return res.end();
+  }
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(gateHtml(hasErr));
+}
+
 function serveStatic(p, res) {
   if (p === '/' || p === '/index.html') {
     const file = path.join(PUBLIC, 'index.html');
@@ -646,6 +793,14 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   const p = decodeURIComponent(u.pathname);
   try {
+    /* 访问口令开关（未设置 ACCESS_PASSWORD 时完全跳过） */
+    if (ACCESS_TOKEN) {
+      if (p === '/gate') return await handleGate(req, res, u.searchParams.get('e') === '1');
+      if (p !== '/api/health' && cookieOf(req, 'acc') !== ACCESS_TOKEN) {
+        res.writeHead(302, { 'Location': '/gate' });
+        return res.end();
+      }
+    }
     if (p.startsWith('/api/')) return await handleApi(p, u, req, res);
     return serveStatic(p, res);
   } catch (e) {
@@ -672,3 +827,4 @@ server.listen(PORT, HOST, () => {
 
 process.on('SIGINT', () => { try { saveNow(); } catch (e) {} ; process.exit(0); });
 process.on('SIGTERM', () => { try { saveNow(); } catch (e) {} ; process.exit(0); });
+//（注：内容由AI生成）
