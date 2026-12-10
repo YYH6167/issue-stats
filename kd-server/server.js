@@ -349,7 +349,7 @@ function exportRows(list, req) {
   const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
   const host = req.headers['x-forwarded-host'] || req.headers.host || ('localhost:' + PORT);
   const base = `${proto}://${host}`;
-  const head = ['序号', '快递单号', '问题类型', '金额(元)', '备注', '图片数量', '图片链接', '录入人', '录入时间'];
+  const head = ['序号', '快递单号', '问题类型', '金额(元)', '备注', '图片数量', '图片名称', '录入人', '录入时间'];
   const body = list.map((r, i) => [
     i + 1,
     r.waybill,
@@ -357,16 +357,33 @@ function exportRows(list, req) {
     r.amount === null || r.amount === undefined ? '' : Number(r.amount),
     r.remark || '',
     (r.images || []).length,
-    (r.images || []).map(im => `${base}/api/img/${im.id}`).join(' '),
+    imageNames(r).join('、'),
     r.createdByName,
     fmtTime(r.createdAt)
   ]);
   return { head, body };
 }
+
+/* 图片导出名：与 ZIP 包里的文件名完全一致，按单号对应 */
+function imageNames(r) {
+  const safe = String(r.waybill || '').replace(/[\\/:*?"<>|]/g, '_');
+  return (r.images || []).map((im, k) => `${safe}_${r.issue}_${k + 1}.jpg`);
+}
 function pad(n) { return String(n).padStart(2, '0'); }
+/* 统一按北京时间格式化，避免服务器跑在 UTC 时差 8 小时 */
 function fmtTime(ts) {
-  const d = new Date(ts);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  try {
+    const parts = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(new Date(ts));
+    const o = {};
+    for (const p of parts) o[p.type] = p.value;
+    return `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}`;
+  } catch (e) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
 }
 function stamp() {
   const d = new Date();
