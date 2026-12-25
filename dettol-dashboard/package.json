@@ -1,0 +1,17 @@
+{
+  "name": "dettol-shop-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "滴露店铺数据看板 —— 静态单页 + Node 服务 + PostgreSQL，可一键部署到 Railway",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

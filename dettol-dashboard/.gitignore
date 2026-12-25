@@ -1,0 +1,11 @@
+node_modules/
+data/
+.DS_Store
+Thumbs.db
+*.zip
+*.log
+_srv*
+.env
+.env.*
+.idea/
+.vscode/
