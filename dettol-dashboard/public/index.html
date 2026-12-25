@@ -1,0 +1,2482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>滴露店铺数据看板</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+:root{
+  /* 主色 */
+  --green:#0C6F5B; --green-d:#07463B; --green-m:#2E9C84; --green-l:#E9F4F0;
+  --gold:#B9891B; --gold-l:#FBF3DF; --red:#AF4530; --red-l:#FBEEE9;
+  /* 中性色 */
+  --ink:#121A18; --ink-2:#2F403B; --muted:#6D7D79; --faint:#9AA8A4;
+  --line:#E5EBE7; --line-2:#F0F4F2; --bg:#F4F6F5; --card:#FFFFFF;
+  /* 圆角与阴影 */
+  --r-lg:16px; --r-md:12px; --r-sm:9px;
+  --sh-1:0 1px 2px rgba(10,40,33,.05), 0 1px 1px rgba(10,40,33,.02);
+  --sh-2:0 6px 16px -6px rgba(10,40,33,.12), 0 18px 40px -24px rgba(10,40,33,.22);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Noto Sans SC',-apple-system,BlinkMacSystemFont,'Microsoft YaHei','PingFang SC',sans-serif;
+  color:var(--ink); font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(1100px 520px at 6% -12%, rgba(46,156,132,.11), transparent 62%),
+    radial-gradient(900px 460px at 96% -8%, rgba(185,137,27,.09), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+::selection{background:rgba(12,111,91,.16)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#D3DDD8;border-radius:20px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#C2CFC9;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+.app{display:flex;min-height:100vh;align-items:flex-start}
+
+/* ---------- 侧边栏 ---------- */
+.sidebar{
+  width:246px;flex:0 0 246px;padding:22px 14px 18px;display:flex;flex-direction:column;gap:22px;
+  position:sticky;top:0;height:100vh;color:#E7F1ED;
+  background:
+    radial-gradient(420px 220px at 0% 0%, rgba(46,156,132,.22), transparent 70%),
+    linear-gradient(170deg,#0D3E34 0%,#08251F 58%,#061A16 100%);
+  box-shadow:inset -1px 0 0 rgba(255,255,255,.055);
+}
+.brand{display:flex;gap:11px;align-items:center;padding:0 6px 2px}
+.logo{
+  width:38px;height:38px;border-radius:12px;flex:0 0 38px;display:grid;place-items:center;
+  font-weight:700;font-size:16px;color:#fff;letter-spacing:.5px;
+  background:linear-gradient(145deg,#3FC1A2,#0C6F5B);
+  box-shadow:0 6px 16px -8px rgba(63,193,162,.9), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.brand b{display:block;font-size:14.5px;letter-spacing:.3px;color:#fff;font-weight:600}
+.brand em{display:block;font-style:normal;font-size:9.5px;color:#79A296;letter-spacing:2.6px;margin-top:3px}
+.nav-title{
+  font-size:10.5px;color:#6E968C;letter-spacing:1.8px;margin:0 0 10px 8px;
+  display:flex;align-items:center;gap:8px;
+}
+.nav-title::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.07)}
+.shop-item{
+  display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:var(--r-md);cursor:pointer;
+  border:1px solid rgba(255,255,255,.06);margin-bottom:8px;
+  background:rgba(255,255,255,.035);transition:background .18s,border-color .18s,transform .18s;
+}
+.shop-item:hover{background:rgba(255,255,255,.075);transform:translateX(1px)}
+.shop-item.on{
+  background:linear-gradient(100deg,rgba(63,193,162,.26),rgba(63,193,162,.08));
+  border-color:rgba(94,214,186,.45);
+  box-shadow:0 8px 20px -14px rgba(0,0,0,.9), inset 0 0 0 1px rgba(94,214,186,.12);
+}
+.shop-item i{width:6px;height:6px;border-radius:50%;background:#4C7A6E;flex:0 0 6px;transition:.2s}
+.shop-item.on i{background:#5FE0BE;box-shadow:0 0 0 3px rgba(95,224,190,.16),0 0 10px rgba(95,224,190,.9)}
+.shop-item span{font-size:13px;line-height:1.4;color:#C9DDD7}
+.shop-item.on span{color:#fff;font-weight:500}
+
+.nav-item{
+  position:relative;padding:10px 12px;border-radius:var(--r-md);cursor:pointer;font-size:13.5px;
+  color:#BFD5CF;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  transition:background .16s,color .16s;margin-bottom:3px;
+}
+.nav-item::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%) scaleY(.2);
+  width:3px;height:16px;border-radius:0 3px 3px 0;background:#5FE0BE;opacity:0;transition:.18s;
+}
+.nav-item:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav-item.on{background:linear-gradient(100deg,rgba(255,255,255,.13),rgba(255,255,255,.035));color:#fff;font-weight:500}
+.nav-item.on::before{opacity:1;transform:translateY(-50%) scaleY(1)}
+.nav-item small{font-size:10.5px;color:#789B91;letter-spacing:.2px}
+.nav-item.on small{color:#9CC6BB}
+.sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.side-btn{
+  border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:#BFD5CF;
+  border-radius:var(--r-sm);padding:9px 12px;font:inherit;font-size:12.5px;cursor:pointer;
+  transition:background .16s,color .16s,border-color .16s;text-align:left;
+}
+.side-btn:hover{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}
+.side-note{font-size:10.5px;color:#688F85;line-height:1.7;padding:2px 2px 0}
+.sync-bar{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#41695E;background:rgba(255,255,255,.9);border:1px solid #D9E8E2;border-radius:9px;padding:7px 9px;line-height:1.35;letter-spacing:.1px}
+.sync-bar .dot{width:7px;height:7px;border-radius:50%;background:#9AA9A4;flex:none;box-shadow:0 0 0 3px rgba(154,169,164,.14);transition:.2s}
+.sync-bar.on{color:#0E7C66;border-color:#CBE4DB}
+.sync-bar.on .dot{background:#0E7C66;box-shadow:0 0 0 3px rgba(14,124,102,.16)}
+.sync-bar.warn{color:#8A7420;border-color:#E8DFC0;background:rgba(255,252,242,.92)}
+.sync-bar.warn .dot{background:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.18)}
+.sync-bar.err{color:#A8453F;border-color:#EED2CF;background:rgba(255,247,246,.94)}
+.sync-bar.err .dot{background:#DE5F5F;box-shadow:0 0 0 3px rgba(222,95,95,.18)}
+
+/* ---------- 主区域 ---------- */
+.main{flex:1;min-width:0;max-width:1560px;padding:0 30px 56px}
+.topbar{
+  position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;
+  justify-content:space-between;padding:22px 0 15px;margin-bottom:20px;
+  background:linear-gradient(180deg,rgba(244,246,245,.97) 60%,rgba(244,246,245,.7));
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+}
+.topbar h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px;color:var(--ink);display:flex;align-items:baseline;gap:9px}
+.topbar h1 span{color:var(--faint);font-weight:400;font-size:13px;letter-spacing:0}
+.topbar .sub{color:var(--muted);font-size:12px;margin-top:5px;letter-spacing:.2px}
+.controls{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.field{
+  display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:7px 12px;box-shadow:var(--sh-1);transition:.16s;
+}
+.field:focus-within{border-color:rgba(12,111,91,.55);box-shadow:0 0 0 3px rgba(12,111,91,.1)}
+.field label{font-size:11.5px;color:var(--faint);white-space:nowrap;letter-spacing:.2px}
+.field input[type="date"],.field input[type="month"],.field input[type="number"]{
+  border:none;outline:none;font:inherit;font-size:13px;color:var(--ink);background:transparent;
+  padding:1px 0;font-variant-numeric:tabular-nums;
+}
+.field input[type="number"]{width:120px;text-align:right}
+.seg{display:inline-flex;background:rgba(12,111,91,.07);border-radius:var(--r-sm);padding:3px;gap:2px}
+.seg button{
+  border:none;background:transparent;font:inherit;font-size:12.5px;padding:6px 14px;border-radius:7px;
+  cursor:pointer;color:#54726B;transition:.16s;white-space:nowrap;
+}
+.seg button:hover{color:var(--green-d)}
+.seg button.on{
+  background:#fff;color:var(--green-d);font-weight:600;
+  box-shadow:0 1px 2px rgba(10,40,33,.12), inset 0 0 0 1px rgba(12,111,91,.09);
+}
+.saved{font-size:11.5px;color:var(--faint);min-width:92px;text-align:right;letter-spacing:.2px}
+
+/* ---------- 卡片 ---------- */
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;
+  box-shadow:var(--sh-1);transition:box-shadow .22s,border-color .22s;
+}
+.card:hover{box-shadow:var(--sh-2);border-color:#DCE4E0}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px;flex-wrap:wrap}
+.card-h h3{margin:0;font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:9px;letter-spacing:.1px}
+.card-h h3::before{
+  content:"";width:3px;height:15px;border-radius:2px;
+  background:linear-gradient(180deg,var(--green-m),var(--green));
+}
+.tag{
+  font-size:10.5px;padding:3px 10px;border-radius:99px;font-weight:500;letter-spacing:.4px;
+  white-space:nowrap;
+}
+.tag-self{background:var(--green-l);color:var(--green-d);box-shadow:inset 0 0 0 1px rgba(12,111,91,.1)}
+.tag-coop{background:var(--gold-l);color:#8A6C11;box-shadow:inset 0 0 0 1px rgba(185,137,27,.14)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:18px;margin-bottom:18px;align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-bottom:18px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:18px}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px;margin-bottom:18px}
+.kpi{
+  background:linear-gradient(170deg,#fff 0%,#FBFDFC 100%);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:15px 17px;position:relative;
+  box-shadow:var(--sh-1);transition:transform .2s,box-shadow .2s;
+}
+.kpi:hover{transform:translateY(-1px);box-shadow:var(--sh-2)}
+.kpi span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:9px;letter-spacing:.3px}
+.kpi b{font-size:22px;font-weight:600;letter-spacing:-.4px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.kpi b.sm{font-size:17.5px;letter-spacing:-.2px}
+.kpi b.green{color:var(--green)}
+.kpi b.gold{color:#9A7108}
+.kpi b.red{color:var(--red)}
+
+/* ---------- 表格 ---------- */
+.table-wrap{overflow-x:auto;border:1px solid var(--line-2);border-radius:var(--r-md);background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{
+  background:#F9FBFA;color:#5D6F6A;font-weight:500;text-align:right;padding:10px 12px;
+  border-bottom:1px solid var(--line);white-space:nowrap;font-size:11.5px;letter-spacing:.3px;
+}
+th:first-child,td:first-child{text-align:left}
+td{padding:8px 12px;border-bottom:1px solid #F3F7F5;text-align:right;color:var(--ink-2)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#F8FBF9}
+tr.total td{
+  font-weight:600;color:var(--ink);
+  background:linear-gradient(90deg,rgba(12,111,91,.055),rgba(12,111,91,.015));
+  border-top:1px solid rgba(12,111,91,.18);font-size:13.2px;
+}
+tr.sub td{color:var(--muted);font-size:12.5px}
+input.num{
+  width:100%;max-width:152px;min-width:92px;padding:7px 10px;border:1px solid #DFE7E3;border-radius:var(--r-sm);
+  font:inherit;font-size:13px;text-align:right;background:#FCFDFC;transition:.15s;
+  font-variant-numeric:tabular-nums;color:var(--ink);
+}
+input.num::placeholder{color:#C4D1CD}
+td input.num{display:block;margin-left:auto}
+input.num:hover{border-color:#CBD9D3;background:#fff}
+input.num:focus{outline:none;border-color:var(--green);background:#fff;box-shadow:0 0 0 3px rgba(12,111,91,.11)}
+input.num.bad{border-color:#C4553B;background:var(--red-l)}
+input.num.wide{width:130px;min-width:110px}
+.field input.num{
+  border:none;background:transparent;box-shadow:none;border-radius:0;padding:2px 0;
+  width:118px;min-width:0;max-width:none;font-size:13px;
+}
+.field input.num:focus{box-shadow:none;background:transparent}
+.warn{
+  display:inline-block;color:#8E6608;background:var(--gold-l);padding:1px 8px;border-radius:6px;
+  box-shadow:inset 0 0 0 1px rgba(185,137,27,.2);white-space:nowrap;font-size:11.5px;
+}
+.dim{color:#B5C3BF}
+.roi{color:var(--green-d);font-weight:600}
+
+/* ---------- 图表 ---------- */
+.chart{width:100%;height:290px;position:relative}
+.empty{
+  height:100%;display:grid;place-items:center;color:var(--faint);font-size:12.5px;
+  background:
+    repeating-linear-gradient(45deg,#FCFDFC,#FCFDFC 11px,#F8FAF9 11px,#F8FAF9 22px);
+  border:1px dashed #E3EAE6;border-radius:var(--r-md);letter-spacing:.3px;
+}
+.hint{font-size:12px;color:var(--muted);line-height:1.8}
+.toolbar{margin-bottom:18px}
+.toolbar-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.dot{
+  display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green-m);
+  margin-right:7px;vertical-align:1px;box-shadow:0 0 0 3px rgba(46,156,132,.15);
+}
+.edit-link{
+  color:var(--green);cursor:pointer;font-size:12px;border-bottom:1px dashed rgba(12,111,91,.4);
+  padding-bottom:1px;transition:.15s;
+}
+.edit-link:hover{color:var(--green-d);border-bottom-style:solid;border-bottom-color:var(--green-d)}
+.bar-line{height:1px;background:var(--line-2);margin:15px 0}
+
+/* ---------- 店铺对比 / 期间对比 ---------- */
+.pos{color:#0B7A63;font-weight:600}
+.neg{color:#B0462F;font-weight:600}
+.cmp-head{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.cmp-card{
+  position:relative;overflow:hidden;background:linear-gradient(165deg,#fff,#FAFCFB);
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;box-shadow:var(--sh-1);
+  transition:box-shadow .2s;
+}
+.cmp-card:hover{box-shadow:var(--sh-2)}
+.cmp-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--green-m),var(--green))}
+.cmp-card.b::before{background:linear-gradient(180deg,#D9B241,var(--gold))}
+.cmp-card span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:7px;letter-spacing:.4px}
+.cmp-card b{font-size:24px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.cmp-card em{display:block;font-style:normal;font-size:11px;color:var(--faint);margin-top:8px;line-height:1.7}
+table.cmp th,table.cmp td{white-space:nowrap}
+
+@media (max-width:1100px){
+  .main{padding:0 20px 44px}
+  .topbar{padding:18px 0 13px}
+}
+@media (max-width:980px){
+  .app{flex-direction:column}
+  .sidebar{width:100%;flex:none;height:auto;position:static;padding:16px}
+  .sidebar-foot{flex-direction:row;margin-top:8px;flex-wrap:wrap}
+  .side-note{display:none}
+  .topbar{position:static;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .main{padding:0 16px 40px}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .cmp-head{grid-template-columns:1fr}
+  .kpi b{font-size:20px}
+}
+
+
+/* =========================================================
+   汇报模式：报表头 / 报表表格 / AI 经营分析 / 打印
+   ========================================================= */
+.rpt-head{position:relative;overflow:hidden;border-radius:16px;padding:23px 26px;margin-bottom:16px;color:#fff;
+  background:linear-gradient(120deg,#082F29 0%,#0C6F5B 56%,#17876E 100%);
+  box-shadow:0 14px 30px -16px rgba(12,111,91,.6)}
+.rpt-head::after{content:'';position:absolute;right:-70px;top:-95px;width:290px;height:290px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.15),rgba(255,255,255,0) 68%)}
+.rpt-head::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#7FD8BE,#B9891B)}
+.rpt-head-row{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:28px;flex-wrap:wrap}
+.rpt-eyebrow{font-size:10.5px;letter-spacing:2.4px;color:rgba(255,255,255,.58);text-transform:uppercase}
+.rpt-title{font-size:21px;font-weight:700;margin-top:8px;letter-spacing:.4px;font-variant-numeric:tabular-nums}
+.rpt-title em{font-style:normal;color:#A9E4D3;font-weight:600}
+.rpt-note{margin-top:10px;font-size:12px;line-height:1.9;color:rgba(255,255,255,.72);max-width:660px}
+.rpt-side{text-align:right;font-size:11.5px;line-height:2;color:rgba(255,255,255,.64);font-variant-numeric:tabular-nums}
+.rpt-side b{color:#fff;font-weight:600}
+.rpt-actions{margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.rpt-btn{border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.1);color:#fff;font-family:inherit;
+  font-size:12px;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.18s;letter-spacing:.3px}
+.rpt-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.6)}
+.rpt-btn:active{transform:translateY(1px)}
+
+/* 报表表格 */
+table.rpt-t{font-variant-numeric:tabular-nums}
+table.rpt-t thead th{background:#EDF4F0;color:#48584F;font-size:11.5px;letter-spacing:.7px;font-weight:600;
+  border-top:1px solid #DBE6E0;border-bottom:1px solid #D2DFD9;height:40px}
+table.rpt-t tbody td{height:39px;font-size:13px;border-bottom:1px solid #EFF3F1;color:#1B2925}
+table.rpt-t tbody tr:nth-child(even) td{background:#FBFDFC}
+table.rpt-t tbody tr:hover td{background:#F3F9F6}
+table.rpt-t tbody tr:last-child td{border-bottom:none}
+table.rpt-t tr.sub td{background:#F4F9F6 !important;font-weight:600;color:#0C6F5B}
+table.rpt-t tr.total td{background:linear-gradient(90deg,#0C6F5B,#17876E) !important;color:#fff !important;
+  font-weight:600;border-bottom:none}
+table.rpt-t tr.total td.dim{color:rgba(255,255,255,.7) !important}
+
+/* AI 分析卡 */
+.ai-card{border:1px solid #D8E7E1;border-radius:16px;overflow:hidden;margin-bottom:16px;
+  background:linear-gradient(180deg,#F6FBF9,#FFFFFF 44%);box-shadow:0 12px 28px -20px rgba(12,111,91,.45)}
+.ai-card-h{display:flex;align-items:center;gap:11px;padding:15px 22px;border-bottom:1px solid #E6F0EC;
+  background:linear-gradient(90deg,#EAF6F0,#FBFDFC 62%)}
+.ai-mark{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:11.5px;font-weight:700;
+  letter-spacing:.5px;background:linear-gradient(135deg,#0C6F5B,#33A98D);box-shadow:0 7px 15px -7px rgba(12,111,91,.85)}
+.ai-card-h h3{margin:0;font-size:14.5px;font-weight:700;color:#0E2B25;letter-spacing:.2px}
+.ai-src{margin-left:auto;font-size:11px;color:#7C8D88;font-variant-numeric:tabular-nums}
+.ai-chips{display:flex;flex-wrap:wrap;gap:7px;padding:13px 22px 4px}
+.ai-chip{font-size:11.5px;padding:4px 10px;border-radius:999px;background:#EDF6F1;color:#0C6F5B;
+  border:1px solid #DBEAE3;font-variant-numeric:tabular-nums}
+.ai-chip.warn{background:#FDF4E3;color:#8A5A08;border-color:#F2E1C0}
+.ai-chip.bad{background:#FBEBEB;color:#A63B3B;border-color:#F0D5D5}
+.ai-list{padding:6px 22px 2px}
+.ai-item{display:flex;gap:12px;padding:14px 0;border-bottom:1px dashed #E9F1ED}
+.ai-item:last-child{border-bottom:none}
+.ai-num{flex:0 0 22px;height:22px;border-radius:7px;background:#EAF5F0;color:#0C6F5B;font-size:11.5px;
+  font-weight:700;display:grid;place-items:center;margin-top:1px}
+.ai-item h4{margin:0 0 6px;font-size:13px;font-weight:600;color:#12231F;letter-spacing:.2px}
+.ai-item p{margin:0;font-size:12.8px;line-height:1.95;color:#3C4B47}
+.ai-item p b{color:#0C6F5B;font-weight:600}
+.ai-item p b.neg{color:#B4453F}
+.ai-item p b.gold{color:#9A6B0E}
+.ai-advice{margin:6px 22px 20px;border:1px dashed #D6E7E0;border-radius:12px;padding:14px 17px;background:#FCFEFD}
+.ai-advice h5{margin:0 0 9px;font-size:11px;letter-spacing:2px;color:#0C6F5B;font-weight:700}
+.ai-advice ol{margin:0;padding-left:19px;font-size:12.5px;line-height:2;color:#3C4B47}
+.ai-advice li{margin-bottom:2px}
+.ai-advice li b{color:#0C6F5B}
+.ai-foot{padding:0 22px 16px;font-size:11px;color:#93A29D;line-height:1.7}
+
+
+
+
+/* 汇总数据框 */
+.sum-card{margin-bottom:18px;overflow:hidden;padding:0;border:1px solid #D9E8E2;
+  background:linear-gradient(158deg,#F4FAF7 0%,#EBF5F1 55%,#E6F2ED 100%);
+  box-shadow:0 12px 26px -20px rgba(12,111,91,.5)}
+.sum-top{display:flex;align-items:center;gap:12px;padding:20px 26px 0}
+.sum-top .sum-bar-accent{width:3px;height:15px;border-radius:2px;background:linear-gradient(180deg,#0C6F5B,#2E9C84);flex:none}
+.sum-title{font-size:15px;font-weight:700;color:#0F2721;letter-spacing:.3px}
+.sum-hint{margin-left:auto;font-size:11.5px;color:#8A9A95;font-variant-numeric:tabular-nums}
+.sum-row{display:flex;padding:18px 26px 20px}
+.sum-cell{flex:1;min-width:0;padding:0 22px;border-left:1px solid #D3E4DC}
+.sum-cell:first-child{padding-left:0;border-left:none;flex:1.3}
+.sum-cell span{display:block;font-size:11.5px;color:#7C8D88;letter-spacing:.6px}
+.sum-cell b{display:block;margin-top:9px;font-size:25px;font-weight:700;color:#12231F;
+  font-variant-numeric:tabular-nums;letter-spacing:-.6px;white-space:nowrap;line-height:1.1}
+.sum-cell.big b{font-size:33px;color:#0C6F5B}
+.sum-cell em{display:block;margin-top:8px;font-style:normal;font-size:11.5px;color:#61736D;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum-cell em.up{color:#0B7A62;font-weight:600}
+.sum-cell em.down{color:#B4453F;font-weight:600}
+.sum-div{height:1px;margin:0 26px;
+  background:linear-gradient(90deg,rgba(203,222,213,0) 0%,#CBEAE0 10%,#CBEAE0 90%,rgba(203,222,213,0) 100%)}
+.sum-tags{display:flex;flex-wrap:wrap;gap:10px;padding:15px 26px 20px}
+.sum-tag{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.9);border:1px solid #DCEAE4;
+  border-radius:10px;padding:8px 14px;font-size:12.5px;color:#42544E;transition:.18s;
+  box-shadow:0 2px 6px -4px rgba(12,111,91,.35)}
+.sum-tag:hover{background:#fff;border-color:#BFDCD1;box-shadow:0 5px 12px -8px rgba(12,111,91,.6)}
+.sum-tag i{width:7px;height:7px;border-radius:50%;background:#0C6F5B;flex:none;box-shadow:0 0 0 3px rgba(12,111,91,.1)}
+.sum-tag b{font-variant-numeric:tabular-nums;font-weight:600;color:#12231F;letter-spacing:-.2px}
+.sum-tag em{font-style:normal;color:#0B7A62;font-weight:600;font-variant-numeric:tabular-nums}
+.sum-tag em.down{color:#B4453F}
+@media (max-width:1240px){
+  .sum-row{flex-wrap:wrap;gap:16px 0}
+  .sum-cell{flex:1 1 33%;min-width:180px}
+  .sum-cell:nth-child(4){border-left:none}
+}
+@media (max-width:760px){
+  .sum-row{padding:16px 18px}
+  .sum-cell{flex:1 1 50%;padding:0 14px}
+  .sum-tag{font-size:12px}
+}
+.ai-mini{margin-left:10px;border:1px solid #CFE2DA;background:#fff;color:#0C6F5B;font-family:inherit;
+  font-size:11.5px;padding:4px 10px;border-radius:8px;cursor:pointer;transition:.18s}
+.ai-mini:hover{background:#EAF6F0;border-color:#9FCFBC}
+
+/* 打印 / 导出 PDF */
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  html,body{background:#fff !important;height:auto !important}
+  .app{display:block !important;height:auto !important}
+  .sidebar,.topbar,.toolbar,.rpt-actions,.side-btn,.sidebar-foot{display:none !important}
+  .main{padding:0 !important;margin:0 !important;overflow:visible !important;height:auto !important;width:auto !important}
+  #view{padding:0 !important}
+  .card,.rpt-head,.ai-card{box-shadow:none !important;break-inside:avoid;page-break-inside:avoid}
+  .chart{break-inside:avoid;page-break-inside:avoid}
+  table.rpt-t tr.total td{background:#0C6F5B !important;color:#fff !important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  table.rpt-t thead th{background:#EDF4F0 !important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .rpt-head{background:#0C6F5B !important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .ai-card{background:#fff !important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+
+/* ===== 登录 / 成员管理 ===== */
+.auth-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(1200px 600px at 20% 0%,#EAF5F0 0%,#F6FAF8 45%,#F1F6F4 100%);}
+.auth-wrap[hidden]{display:none}
+.auth-card{position:relative;overflow:hidden;width:372px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #DCEAE4;border-radius:18px;
+  padding:32px 30px 24px;box-shadow:0 18px 48px rgba(14,124,102,.13),0 2px 6px rgba(14,124,102,.06)}
+.auth-card::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#0E7C66,#43A98F 55%,#8FD0BE)}
+.auth-title{font-size:17px;color:#0F2E26;margin:0 0 7px;letter-spacing:.6px;font-weight:600}
+.auth-brand{display:flex;align-items:center;gap:11px;margin-bottom:22px}
+.auth-brand .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(150deg,#12836C,#0B5F4D);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;letter-spacing:1px}
+.auth-brand b{display:block;font-size:16px;color:#0F2E26;letter-spacing:.2px}
+.auth-brand em{display:block;font-size:10px;color:#7C9A91;letter-spacing:2px;font-style:normal;margin-top:2px}
+.auth-tip{font-size:12.5px;color:#5E8076;line-height:1.7;margin:-6px 0 18px}
+.auth-field{margin-bottom:13px}
+.auth-field label{display:block;font-size:11.5px;color:#5E8076;margin-bottom:6px;letter-spacing:.3px}
+.auth-field input{width:100%;height:40px;border:1px solid #D9E8E2;border-radius:10px;padding:0 12px;font-size:13.5px;
+  color:#17332C;background:#FBFDFC;outline:none;transition:.16s;font-family:inherit;box-sizing:border-box}
+.auth-field input:focus{border-color:#0E7C66;background:#fff;box-shadow:0 0 0 3px rgba(14,124,102,.1)}
+.auth-err{min-height:17px;font-size:12px;color:#C0504A;margin:2px 0 8px}
+.auth-btn{width:100%;height:42px;border:0;border-radius:10px;background:linear-gradient(150deg,#12836C,#0B5F4D);color:#fff;
+  font-size:14px;letter-spacing:1px;cursor:pointer;font-family:inherit;transition:.18s;box-shadow:0 6px 16px rgba(14,124,102,.22)}
+.auth-btn:hover{filter:brightness(1.08)}
+.auth-btn:disabled{opacity:.6;cursor:default;box-shadow:none}
+.auth-foot{margin-top:16px;font-size:11px;color:#8AA79E;text-align:center;line-height:1.7}
+
+.user-chip{display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid #D9E8E2;border-radius:10px;background:rgba(255,255,255,.9)}
+.user-chip .avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(150deg,#12836C,#0B5F4D);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.user-chip .uinfo{flex:1;min-width:0}
+.user-chip .uinfo b{display:block;font-size:12px;color:#17332C;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-chip .uinfo em{display:block;font-size:10px;color:#7C9A91;font-style:normal;letter-spacing:.4px;white-space:nowrap}
+.user-chip .u-out{border:0;background:transparent;color:#7C9A91;font-size:11px;cursor:pointer;font-family:inherit;padding:2px 4px;border-radius:6px}
+.user-chip .u-out:hover{color:#C0504A;background:rgba(192,80,74,.08)}
+.u-manage{border:1px solid #D9E8E2;background:rgba(255,255,255,.9);color:#0E7C66;font-size:11.5px;cursor:pointer;font-family:inherit;padding:6px 0;border-radius:9px;letter-spacing:.4px;width:100%;transition:.15s}
+.u-manage:hover{border-color:#0E7C66;background:#F1F9F6}
+
+.modal-wrap{position:fixed;inset:0;z-index:9998;background:rgba(15,46,38,.34);display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-wrap[hidden]{display:none}
+.modal{width:560px;max-width:100%;max-height:86vh;overflow:auto;background:#fff;border-radius:16px;padding:22px 24px;
+  box-shadow:0 24px 60px rgba(9,40,33,.24)}
+.modal h3{margin:0 0 4px;font-size:15.5px;color:#0F2E26}
+.modal .sub{font-size:11.5px;color:#7C9A91;margin-bottom:16px}
+.modal .close{float:right;border:0;background:#F2F7F5;color:#5E8076;width:26px;height:26px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1}
+.u-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed #E6F0EC;font-size:12.5px;color:#2C4B43}
+.u-row .nm{flex:1;font-weight:600;color:#17332C}
+.u-row .rl{font-size:10.5px;padding:2px 7px;border-radius:20px;background:#EAF5F0;color:#0E7C66}
+.u-row .rl.admin{background:#0E7C66;color:#fff}
+.u-row .tm{color:#9BB4AC;font-size:11px}
+.u-row button{border:1px solid #D9E8E2;background:#fff;color:#41695E;font-size:11px;padding:4px 9px;border-radius:7px;cursor:pointer;font-family:inherit}
+.u-row button:hover{border-color:#0E7C66;color:#0E7C66}
+.u-row button.del:hover{border-color:#DE5F5F;color:#C0504A}
+.u-add{margin-top:16px;padding-top:14px;border-top:1px solid #EDF5F2}
+.u-add .grid{display:grid;grid-template-columns:1fr 1fr 96px;gap:8px;margin-bottom:9px}
+.u-add input,.u-add select{height:36px;border:1px solid #D9E8E2;border-radius:9px;padding:0 10px;font-size:12.5px;font-family:inherit;color:#17332C;background:#FBFDFC;outline:none;box-sizing:border-box;width:100%}
+.u-add input:focus,.u-add select:focus{border-color:#0E7C66;background:#fff}
+.u-add .add-btn{height:36px;padding:0 16px;border:0;border-radius:9px;background:#0E7C66;color:#fff;font-size:12.5px;cursor:pointer;font-family:inherit}
+.u-msg{font-size:11.5px;color:#C0504A;min-height:15px;margin-top:6px}
+@media print{.auth-wrap,.modal-wrap{display:none !important}}
+</style>
+</head>
+<body>
+
+<!-- 登录 / 首次创建管理员 -->
+<div class="auth-wrap" id="authWrap">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="logo">滴</div>
+      <div><b>滴露店铺数据看板</b><em>DETTOL OPS</em></div>
+    </div>
+    <h2 class="auth-title" id="authTitle">账号登录</h2>
+    <p class="auth-tip" id="authTip">请输入账号密码登录，数据由团队共用。</p>
+    <form id="authForm" autocomplete="on">
+      <div class="auth-field">
+        <label for="auName">用户名</label>
+        <input id="auName" name="username" type="text" autocomplete="username" placeholder="请输入用户名" required>
+      </div>
+      <div class="auth-field">
+        <label for="auPass">密码</label>
+        <input id="auPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+      </div>
+      <div class="auth-field" id="auPass2Wrap" hidden>
+        <label for="auPass2">确认密码</label>
+        <input id="auPass2" name="password2" type="password" autocomplete="new-password" placeholder="再输入一次密码">
+      </div>
+      <div class="auth-err" id="authErr"></div>
+      <button class="auth-btn" id="authBtn" type="submit">登录</button>
+    </form>
+    <p class="auth-foot" id="authFoot">账号由管理员分配 · 数据存于团队数据库</p>
+  </div>
+</div>
+
+<!-- 成员管理 -->
+<div class="modal-wrap" id="userModal" hidden>
+  <div class="modal">
+    <button class="close" id="uClose" type="button">✕</button>
+    <h3>成员管理</h3>
+    <p class="sub">管理员可新增成员、重置密码、删除账号。普通成员只能查看和录入数据。</p>
+    <div id="uList"></div>
+    <div class="u-add">
+      <div class="grid">
+        <input id="nuName" type="text" placeholder="用户名">
+        <input id="nuPass" type="password" placeholder="初始密码（≥6 位）">
+        <select id="nuRole"><option value="member">普通成员</option><option value="admin">管理员</option></select>
+      </div>
+      <button class="add-btn" id="nuAdd" type="button">新增成员</button>
+      <div class="u-msg" id="uMsg"></div>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">滴</div>
+      <div><b>滴露店铺数据看板</b><em>DETTOL OPS</em></div>
+    </div>
+
+    <div>
+      <p class="nav-title">店铺</p>
+      <div id="shopList"></div>
+    </div>
+
+    <div>
+      <p class="nav-title">模块</p>
+      <div class="nav-item" data-page="daily">每日数据 <small>自营 / 合作</small></div>
+      <div class="nav-item" data-page="compare">月/年对比 <small>环比 · 同比</small></div>
+      <div class="nav-item" data-page="range">区间汇总 <small>自定义时段</small></div>
+      <div class="nav-item" data-page="month">月度汇总 <small>整合每日</small></div>
+      <div class="nav-item" data-page="year">年度汇总 <small>整合月度</small></div>
+    </div>
+
+    <div class="sidebar-foot">
+      <div class="user-chip" id="userChip">
+        <span class="avatar" id="uAvatar">·</span>
+        <span class="uinfo"><b id="uName">未登录</b><em id="uRole">—</em></span>
+        <button class="u-out" id="btnLogout" type="button">退出</button>
+      </div>
+      <button class="u-manage" id="btnUsers" type="button" hidden>成员管理</button>
+      <div class="sync-bar" id="syncBar"><span class="dot"></span><span id="syncText">正在连接云端…</span></div>
+      <button class="side-btn" id="btnExport">导出数据备份（JSON）</button>
+      <button class="side-btn" id="btnImport">导入备份文件</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none">
+      <p class="side-note">数据实时写入云端数据库，多人共用同一份；断网时先暂存本地，联网后自动补传。</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="pageTitle">每日数据</h1>
+        <div class="sub" id="shopName">—</div>
+      </div>
+      <div class="controls" id="controls"></div>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<script>
+/* =========================================================
+   常量与状态
+   ========================================================= */
+const SHOPS = [
+  { id:'home', name:'滴露家居清洁旗舰店' },
+  { id:'shuangren', name:'滴露双仁专卖店' }
+];
+const LIVES = ['一直播间','二直播间','三直播间','四直播间'];
+const TERMS = ['抖音','抖音极速版','抖音商城App','红果短剧','豆包','其他'];
+const PALETTE = ['#0E7C66','#2FA38A','#7FC9B6','#C9A227','#DE8B5F','#7B8B9A'];
+const LS_KEY = 'dettol_shop_dashboard_v1';
+
+const pad = x => String(x).padStart(2,'0');
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+
+let DB = loadDB();
+let UI = { shop:'home', page:'daily', date:todayStr(), month:todayStr().slice(0,7), year:todayStr().slice(0,4),
+  dview:'carrier', rangeFrom:todayStr().slice(0,7)+'-01', rangeTo:todayStr(),
+  cmpMode:'month', cmpMonthA:todayStr().slice(0,7), cmpMonthB:'',
+  cmpYearA:todayStr().slice(0,4), cmpYearB:String(+todayStr().slice(0,4)-1) };
+UI.cmpMonthB = (function(){
+  const y = +UI.cmpMonthA.slice(0,4), m = +UI.cmpMonthA.slice(5,7);
+  const d = new Date(y, m-2, 1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+})();
+let charts = {};
+
+/* =========================================================
+   数据读写
+   ========================================================= */
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ const d = JSON.parse(raw); if(d && typeof d==='object' && d.shops) return d; }
+  }catch(e){ console.warn('读取本地数据失败', e); }
+  return { version:1, shops:{} };
+}
+function saveDB(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }catch(e){ console.warn('本地缓存失败', e); }
+  queuePush();
+}
+function flashSaved(){
+  const el = document.getElementById('savedHint');
+  if(el) el.textContent = '已保存 ' + new Date().toLocaleTimeString('zh-CN',{hour12:false});
+}
+
+/* =========================================================
+   云端同步（PostgreSQL）
+   ========================================================= */
+const SYNC = { mode:'local', snap:null, timer:null, inflight:false, dirty:false, lastPull:0 };
+function clockNow(){ return new Date().toLocaleTimeString('zh-CN',{hour12:false}); }
+function dbClone(o){ return o ? JSON.parse(JSON.stringify(o)) : o; }
+function setSync(state, text){
+  const bar = document.getElementById('syncBar');
+  const t = document.getElementById('syncText');
+  if(bar) bar.className = 'sync-bar' + (state ? ' ' + state : '');
+  if(t && text) t.textContent = text;
+}
+function dbFromPayload(p){
+  const db = { version:1, shops:{} };
+  const days = (p && p.days) || {}, tg = (p && p.targets) || {};
+  const ids = {};
+  Object.keys(days).forEach(k=>{ ids[k]=1; });
+  Object.keys(tg).forEach(k=>{ ids[k]=1; });
+  Object.keys(ids).forEach(sid=>{
+    const t = tg[sid] || {};
+    db.shops[sid] = {
+      daily: dbClone(days[sid] || {}),
+      monthTarget: dbClone(t.monthTarget || {}),
+      yearTarget: dbClone(t.yearTarget || {})
+    };
+  });
+  return db;
+}
+function diffPayload(prev, cur){
+  const out = { days:{}, targets:{} };
+  let n = 0;
+  const ps = (prev && prev.shops) || {}, cs = (cur && cur.shops) || {};
+  const ids = {};
+  Object.keys(ps).forEach(k=>{ ids[k]=1; });
+  Object.keys(cs).forEach(k=>{ ids[k]=1; });
+  Object.keys(ids).forEach(sid=>{
+    const p = ps[sid] || {}, c = cs[sid] || {};
+    const pd = p.daily || {}, cd = c.daily || {};
+    const ks = {};
+    Object.keys(pd).forEach(k=>{ ks[k]=1; });
+    Object.keys(cd).forEach(k=>{ ks[k]=1; });
+    Object.keys(ks).forEach(day=>{
+      const a = pd[day] ? JSON.stringify(pd[day]) : null;
+      const b = cd[day] ? JSON.stringify(cd[day]) : null;
+      if(a !== b){ (out.days[sid] = out.days[sid] || {})[day] = cd[day] || null; n++; }
+    });
+    const pt = JSON.stringify([p.monthTarget||{}, p.yearTarget||{}]);
+    const ct = JSON.stringify([c.monthTarget||{}, c.yearTarget||{}]);
+    if(pt !== ct){ out.targets[sid] = { monthTarget: c.monthTarget||{}, yearTarget: c.yearTarget||{} }; n++; }
+  });
+  return n ? out : null;
+}
+function queuePush(){
+  if(SYNC.mode !== 'server'){ setSync('warn','本地模式 · 未连接数据库'); return; }
+  SYNC.dirty = true;
+  setSync('', '正在保存…');
+  clearTimeout(SYNC.timer);
+  SYNC.timer = setTimeout(flushPush, 600);
+}
+async function flushPush(){
+  if(!SYNC.dirty || SYNC.inflight || SYNC.mode !== 'server') return;
+  const payload = diffPayload(SYNC.snap, DB);
+  if(!payload){ SYNC.dirty = false; setSync('on','云端已同步 · ' + clockNow()); return; }
+  SYNC.inflight = true;
+  try{
+    const r = await fetch('api/push', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) });
+    if(r.status === 401){ requireLogin('登录已过期，请重新登录'); throw new Error('unauthorized'); }
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const res = await r.json();
+    if(!res || !res.ok) throw new Error(res && res.error || 'bad response');
+    SYNC.snap = dbClone(DB);
+    SYNC.dirty = false;
+    setSync('on','云端已同步 · ' + clockNow());
+    flashSaved();
+  }catch(e){
+    console.warn('同步失败', e);
+    setSync('err','同步失败，已存本地，稍后重试');
+    clearTimeout(SYNC.timer);
+    SYNC.timer = setTimeout(flushPush, 6000);
+  }finally{
+    SYNC.inflight = false;
+  }
+}
+async function pullRefresh(force){
+  if(SYNC.mode !== 'server' || SYNC.inflight || SYNC.dirty) return;
+  const now = Date.now();
+  if(!force && now - SYNC.lastPull < 25000) return;
+  SYNC.lastPull = now;
+  try{
+    const r = await fetch('api/data', { cache:'no-store' });
+    if(r.status === 401){ requireLogin('登录已过期，请重新登录'); return; }
+    if(!r.ok) return;
+    const d = await r.json();
+    if(!d || !d.ok) return;
+    const next = dbFromPayload(d);
+    if(JSON.stringify(next.shops) !== JSON.stringify((SYNC.snap && SYNC.snap.shops) || {})){
+      DB = next;
+      SYNC.snap = dbClone(DB);
+      render();
+      setSync('on','已同步他人更新 · ' + clockNow());
+    }
+  }catch(e){ /* 静默 */ }
+}
+async function syncInit(){
+  if(location.protocol === 'file:'){
+    SYNC.mode = 'local';
+    setSync('warn','本地模式 · 请通过网址访问');
+    return;
+  }
+  setSync('', '正在连接云端…');
+  try{
+    const r = await fetch('api/data', { cache:'no-store' });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if(!d || !d.ok) throw new Error('bad payload');
+    SYNC.mode = 'server';
+    const serverEmpty = !Object.keys(d.days || {}).length && !Object.keys(d.targets || {}).length;
+    const localHas = Object.keys(DB.shops || {}).some(sid => Object.keys((DB.shops[sid] || {}).daily || {}).length > 0);
+    if(serverEmpty && localHas){
+      // 首次上云：把浏览器里已有的历史数据整批写入数据库
+      SYNC.snap = { shops:{} };
+      SYNC.dirty = true;
+      setSync('', '正在把本地数据迁入云端…');
+      await flushPush();
+    }
+    const r2 = await fetch('api/data', { cache:'no-store' });
+    const d2 = await r2.json();
+    if(d2 && d2.ok){
+      DB = dbFromPayload(d2);
+      SYNC.snap = dbClone(DB);
+      render();
+    }
+    setSync('on','云端已同步 · 数据来自数据库');
+  }catch(e){
+    console.warn('连接云端失败', e);
+    SYNC.mode = 'local';
+    setSync('warn','未连接云端 · 数据仅存本机');
+  }
+}
+window.addEventListener('focus', ()=>{ pullRefresh(false); });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pullRefresh(false); });
+function shopStore(sid){
+  if(!DB.shops[sid]) DB.shops[sid] = {};
+  const s = DB.shops[sid];
+  if(!s.daily) s.daily = {};
+  if(!s.monthTarget) s.monthTarget = {};
+  if(!s.yearTarget) s.yearTarget = {};
+  return s;
+}
+function emptyRec(){
+  return {
+    self:{ cost:[null,null,null,null], net:[null,null,null,null], card:null, video:null },
+    coop:{ live:null, card:null, video:null },
+    selfTerm:[null,null,null,null,null,null],
+    coopTerm:[null,null,null,null,null,null],
+    updatedAt:null
+  };
+}
+function getRec(sid, date, create){
+  const s = shopStore(sid);
+  if(!s.daily[date]){
+    if(!create) return null;
+    s.daily[date] = emptyRec();
+  }
+  const r = s.daily[date];
+  // 兼容补齐
+  r.self = r.self || {}; r.coop = r.coop || {};
+  r.self.cost = r.self.cost || [null,null,null,null];
+  r.self.net  = r.self.net  || [null,null,null,null];
+  if(r.coop.live === undefined){
+    // 旧版本合作按四个直播间存储，合并为一个直播净成交
+    r.coop.live = Array.isArray(r.coop.net) ? (function(){
+      const s2 = sum(r.coop.net);
+      return s2 === 0 ? null : s2;
+    })() : null;
+  }
+  r.selfTerm  = r.selfTerm  || [null,null,null,null,null,null];
+  r.coopTerm  = r.coopTerm  || [null,null,null,null,null,null];
+  return r;
+}
+
+/* =========================================================
+   通用工具
+   ========================================================= */
+const n = v => { if(v===null||v===undefined||v==='') return 0; const x=Number(v); return isFinite(x)?x:0; };
+const sum = a => a.reduce((s,x)=>s+n(x),0);
+function fmtMoney(v){
+  const x = Number(v);
+  if(!isFinite(x)) return '¥0.00';
+  return '¥' + x.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtPlain(v,dec){
+  const x = Number(v);
+  if(!isFinite(x)) return '0.00';
+  return x.toLocaleString('zh-CN',{minimumFractionDigits:dec==null?2:dec,maximumFractionDigits:dec==null?2:dec});
+}
+function roiOf(net,cost){ return cost>0 ? (net/cost) : null; }
+function signedPlain(v,dec){
+  const d = dec==null ? 2 : dec;
+  if(v===null||v===undefined||!isFinite(v)) return '—';
+  const eps = d>0 ? Math.pow(10,-d)/2 : 0.5;
+  if(Math.abs(v) < eps) return d>0 ? (0).toFixed(d) : '0';
+  const abs = Math.abs(v).toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+  return (v>0?'+':'−') + abs;
+}
+function signedMoney(v){ return v===0 ? '¥0.00' : (String(signedPlain(v)).replace(/^([+−])/, '$1¥')); }
+function ratioText(a,b){
+  if(a===null||b===null||a===undefined||b===undefined) return '—';
+  if(!(b>0) || !(a>0)) return '—';
+  return (a/b).toFixed(2)+'×';
+}
+function signCls(a,b){
+  if(a===null||b===null||a===undefined||b===undefined) return '';
+  const d = a-b;
+  if(Math.abs(d) < 0.005) return '';
+  return d>0 ? 'pos' : 'neg';
+}
+function roiText(net,cost){ const r=roiOf(net,cost); return r===null ? '—' : r.toFixed(2); }
+function pctText(v,total){ if(!total) return '—'; return (v/total*100).toFixed(1)+'%'; }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function getPath(obj,path){
+  const ps = path.split('.'); let o = obj;
+  for(const p of ps){ if(o==null) return ''; o = o[/^\d+$/.test(p)? +p : p]; }
+  return (o===null||o===undefined) ? '' : o;
+}
+function setPath(obj,path,val){
+  const ps = path.split('.'); let o = obj;
+  for(let i=0;i<ps.length-1;i++){ const k = /^\d+$/.test(ps[i]) ? +ps[i] : ps[i]; o = o[k]; }
+  const last = ps[ps.length-1];
+  o[/^\d+$/.test(last) ? +last : last] = val;
+}
+function inp(rec, path, extra){
+  const v = getPath(rec, path);
+  const shown = (typeof v === 'number' && isFinite(v)) ? (Math.round(v*100)/100) : v;
+  return '<input class="num'+(extra?' '+extra:'')+'" type="text" inputmode="decimal" data-k="'+path+'" value="'+esc(shown)+'" placeholder="0.00">';
+}
+
+/* 单条记录的计算 */
+function recSelfLiveNet(r){ return sum(r.self.net); }
+function recSelfCost(r){ return sum(r.self.cost); }
+function recSelfTotal(r){ return recSelfLiveNet(r) + n(r.self.card) + n(r.self.video); }
+function recCoopLiveNet(r){ return n(r.coop.live); }
+function recCoopTotal(r){ return recCoopLiveNet(r) + n(r.coop.card) + n(r.coop.video); }
+function recSelfTermTotal(r){ return sum(r.selfTerm); }
+function recCoopTermTotal(r){ return sum(r.coopTerm); }
+
+/* =========================================================
+   图表
+   ========================================================= */
+function disposeCharts(){
+  Object.keys(charts).forEach(k=>{ try{ charts[k].dispose(); }catch(e){} delete charts[k]; });
+}
+function pieChart(id, name, data, opts){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(charts[id]){ try{ charts[id].dispose(); }catch(e){} delete charts[id]; }
+  const total = data.reduce((s,d)=>s+n(d.value),0);
+  if(total <= 0){ el.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  data = data.filter(d=>n(d.value) > 0);
+  el.innerHTML = '';
+  const c = echarts.init(el);
+  charts[id] = c;
+  c.setOption({
+    animationDuration:520, animationEasing:'cubicOut',
+    color: PALETTE,
+    tooltip:{
+      trigger:'item',
+      backgroundColor:'rgba(9,42,36,.92)', borderWidth:0, textStyle:{color:'#fff',fontSize:12},
+      formatter: p => p.name + '<br/>' + fmtMoney(p.value) + '（' + p.percent + '%）'
+    },
+    legend:{ bottom:0, left:'center', icon:'circle', itemWidth:8, itemHeight:8, itemGap:14,
+      textStyle:{ color:'#5A6E69', fontSize:11.5 } },
+    series:[{
+      name: name, type:'pie', radius:['42%','65%'], center:['50%','44%'], avoidLabelOverlap:true,
+      itemStyle:{ borderColor:'#fff', borderWidth:2, borderRadius:5 },
+      label:{ show:true, formatter:'{d}%', fontSize:11, color:'#3B4F4A' },
+      labelLine:{ length:7, length2:7, lineStyle:{color:'#CBD8D4'} },
+      labelLayout:{ hideOverlap:true },
+      emphasis:{ scale:true, scaleSize:5, label:{ fontSize:13, fontWeight:600 } },
+      data: data
+    }],
+    graphic: (opts && opts.center) ? [{
+      type:'text', left:'center', top:'37%', style:{
+        text: opts.center, textAlign:'center', fill:'#16211E', fontSize:13, fontWeight:600
+      }
+    }] : []
+  });
+}
+function barChart(id, names, values, name){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(charts[id]){ try{ charts[id].dispose(); }catch(e){} delete charts[id]; }
+  const total = values.reduce((s,v)=>s+n(v),0);
+  if(total <= 0){ el.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  el.innerHTML = '';
+  const c = echarts.init(el);
+  charts[id] = c;
+  c.setOption({
+    grid:{ left:12, right:16, top:22, bottom:8, containLabel:true },
+    tooltip:{ trigger:'axis', axisPointer:{type:'shadow'}, backgroundColor:'rgba(9,42,36,.92)', borderWidth:0,
+      textStyle:{color:'#fff',fontSize:12},
+      formatter: p => p[0].axisValue + '<br/>' + fmtMoney(p[0].value) },
+    xAxis:{ type:'category', data:names, axisLine:{lineStyle:{color:'#DDE7E3'}}, axisTick:{show:false},
+      axisLabel:{color:'#6B7A76',fontSize:11.5} },
+    yAxis:{ type:'value', splitLine:{lineStyle:{color:'#EFF4F2'}}, axisLabel:{color:'#9AA8A4',fontSize:11} },
+    series:[{
+      name:name, type:'bar', data:values, barMaxWidth:26,
+      itemStyle:{ borderRadius:[5,5,0,0], color:new echarts.graphic.LinearGradient(0,0,0,1,[
+        {offset:0,color:'#2FA38A'},{offset:1,color:'#0E7C66'}]) },
+      label:{ show:false }
+    }]
+  });
+}
+function lineChart(id, names, s1, s2, n1, n2){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(charts[id]){ try{ charts[id].dispose(); }catch(e){} delete charts[id]; }
+  const total = s1.concat(s2).reduce((s,v)=>s+n(v),0);
+  if(!names.length || total <= 0){ el.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  el.innerHTML = '';
+  const c = echarts.init(el);
+  charts[id] = c;
+  const mk = (name,data,color)=>{
+    return {
+      name:name, type:'line', smooth:true, symbol:'circle', symbolSize:5,
+      data:data, itemStyle:{color:color},
+      lineStyle:{width:2, color:color},
+      areaStyle:{ color:new echarts.graphic.LinearGradient(0,0,0,1,[
+        {offset:0,color:color+'33'},{offset:1,color:color+'00'}]) }
+    };
+  };
+  c.setOption({
+    grid:{ left:12, right:16, top:34, bottom:8, containLabel:true },
+    tooltip:{ trigger:'axis', backgroundColor:'rgba(9,42,36,.92)', borderWidth:0,
+      textStyle:{color:'#fff',fontSize:12},
+      formatter: p => {
+        let s = p[0].axisValue;
+        p.forEach(x=>{ s += '<br/>' + x.marker + x.seriesName + '　' + fmtMoney(x.value); });
+        return s;
+      } },
+    legend:{ top:0, right:0, icon:'roundRect', itemWidth:10, itemHeight:8, itemGap:14,
+      textStyle:{color:'#5A6E69',fontSize:11.5} },
+    xAxis:{ type:'category', data:names, boundaryGap:false, axisLine:{lineStyle:{color:'#DDE7E3'}},
+      axisTick:{show:false}, axisLabel:{color:'#6B7A76',fontSize:11} },
+    yAxis:{ type:'value', splitLine:{lineStyle:{color:'#EFF4F2'}}, axisLabel:{color:'#9AA8A4',fontSize:11} },
+    series:[ mk(n1,s1,'#0E7C66'), mk(n2,s2,'#C9A227') ]
+  });
+}
+function groupBar(id, cats, s1, s2, n1, n2){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(charts[id]){ try{ charts[id].dispose(); }catch(e){} delete charts[id]; }
+  const total = s1.concat(s2).reduce((s,v)=>s+n(v),0);
+  if(!cats.length || total <= 0){ el.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  el.innerHTML = '';
+  const c = echarts.init(el);
+  charts[id] = c;
+  c.setOption({
+    grid:{ left:12, right:16, top:34, bottom:8, containLabel:true },
+    tooltip:{ trigger:'axis', axisPointer:{type:'shadow'}, backgroundColor:'rgba(9,42,36,.92)', borderWidth:0,
+      textStyle:{color:'#fff',fontSize:12},
+      formatter: p => {
+        let s = p[0].axisValue;
+        p.forEach(x=>{ s += '<br/>' + x.marker + x.seriesName + '　' + fmtMoney(x.value); });
+        return s;
+      } },
+    legend:{ top:0, right:0, icon:'roundRect', itemWidth:10, itemHeight:8, itemGap:14,
+      textStyle:{color:'#5A6E69',fontSize:11.5} },
+    xAxis:{ type:'category', data:cats, axisLine:{lineStyle:{color:'#DDE7E3'}}, axisTick:{show:false},
+      axisLabel:{color:'#6B7A76',fontSize:11} },
+    yAxis:{ type:'value', splitLine:{lineStyle:{color:'#EFF4F2'}}, axisLabel:{color:'#9AA8A4',fontSize:11} },
+    series:[
+      { name:n1, type:'bar', data:s1, barMaxWidth:22, barGap:'12%',
+        itemStyle:{ borderRadius:[4,4,0,0], color:'#0E7C66' } },
+      { name:n2, type:'bar', data:s2, barMaxWidth:22,
+        itemStyle:{ borderRadius:[4,4,0,0], color:'#D9B241' } }
+    ]
+  });
+}
+window.addEventListener('resize', ()=>{  Object.keys(charts).forEach(k=>{ try{ charts[k].resize(); }catch(e){} });
+});
+
+/* =========================================================
+   侧边栏 / 顶栏
+   ========================================================= */
+function renderShell(){
+  document.getElementById('shopList').innerHTML = SHOPS.map(s=>{
+    const on = s.id===UI.shop ? ' on' : '';
+    return '<div class="shop-item'+on+'" data-shop="'+s.id+'"><i></i><span>'+esc(s.name)+'</span></div>';
+  }).join('');
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    el.classList.toggle('on', el.dataset.page===UI.page);
+  });
+  const titles = { daily:'每日数据', compare:'月/年对比', range:'区间汇总', month:'月度汇总', year:'年度汇总' };
+  const shop = SHOPS.find(s=>s.id===UI.shop);
+  let title = titles[UI.page] || '数据看板';
+  if(UI.page==='compare') title = UI.cmpMode==='year' ? '年度对比' : '月度对比';
+  document.getElementById('pageTitle').textContent = title;
+  document.getElementById('shopName').textContent = shop ? shop.name : '';
+}
+
+function renderControls(){
+  const box = document.getElementById('controls');
+  if(UI.page==='daily'){
+    box.innerHTML =
+      '<div class="field"><label>数据日期</label><input type="date" id="dateInput" value="'+UI.date+'"></div>' +
+      '<div class="seg" id="dviewSeg">' +
+        '<button data-v="carrier" class="'+(UI.dview==='carrier'?'on':'')+'">按载体</button>' +
+        '<button data-v="terminal" class="'+(UI.dview==='terminal'?'on':'')+'">按终端</button>' +
+      '</div>' +
+      '<div class="saved" id="savedHint"></div>';
+  }else if(UI.page==='compare'){
+    const isYear = UI.cmpMode==='year';
+    box.innerHTML =
+      '<div class="seg" id="cmpModeSeg">' +
+        '<button data-m="month" class="'+(isYear?'':'on')+'">月度对比</button>' +
+        '<button data-m="year" class="'+(isYear?'on':'')+'">年度对比</button>' +
+      '</div>' +
+      (isYear
+        ? '<div class="field"><label>A 年</label><input type="number" id="cmpYearA" value="'+UI.cmpYearA+'" min="2020" max="2099" step="1" style="width:78px"></div>' +
+          '<div class="field"><label>B 年</label><input type="number" id="cmpYearB" value="'+UI.cmpYearB+'" min="2020" max="2099" step="1" style="width:78px"></div>' +
+          '<div class="seg" id="cmpPreset"><button data-p="yoy">本年 vs 去年</button></div>'
+        : '<div class="field"><label>A 月</label><input type="month" id="cmpMonthA" value="'+UI.cmpMonthA+'"></div>' +
+          '<div class="field"><label>B 月</label><input type="month" id="cmpMonthB" value="'+UI.cmpMonthB+'"></div>' +
+          '<div class="seg" id="cmpPreset"><button data-p="mom">本月 vs 上月</button><button data-p="last2">上月 vs 上上月</button></div>'
+      ) +
+      '<div class="saved" id="savedHint"></div>';
+  }else if(UI.page==='range'){
+    box.innerHTML =
+      '<div class="field"><label>开始</label><input type="date" id="rangeFrom" value="'+UI.rangeFrom+'"></div>' +
+      '<div class="field"><label>结束</label><input type="date" id="rangeTo" value="'+UI.rangeTo+'"></div>' +
+      '<div class="saved" id="savedHint"></div>';
+  }else if(UI.page==='month'){
+    box.innerHTML =
+      '<div class="field"><label>月份</label><input type="month" id="monthInput" value="'+UI.month+'"></div>' +
+      '<div class="saved" id="savedHint"></div>';
+  }else{
+    box.innerHTML =
+      '<div class="field"><label>年份</label><input type="number" id="yearInput" value="'+UI.year+'" min="2020" max="2099" step="1"></div>' +
+      '<div class="saved" id="savedHint"></div>';
+  }
+}
+
+/* =========================================================
+   页面：每日数据
+   ========================================================= */
+function renderDaily(){
+  disposeCharts();
+  renderControls();
+  const rec = getRec(UI.shop, UI.date, false) || emptyRec();
+  const kpis =
+    '<div class="kpis">' +
+      '<div class="kpi"><span>当日净成交合计（自营+合作）</span><b id="kpiDayTotal">—</b></div>' +
+      '<div class="kpi"><span>自营净成交</span><b id="kpiDaySelf" class="green">—</b></div>' +
+      '<div class="kpi"><span>合作净成交</span><b id="kpiDayCoop" class="gold">—</b></div>' +
+      '<div class="kpi"><span>自营直播间净ROI</span><b id="kpiDayRoi" class="sm">—</b></div>' +
+    '</div>';
+
+  const view = document.getElementById('view');
+  view.innerHTML = kpis + (UI.dview==='carrier' ? carrierHtml(rec) : terminalHtml(rec));
+  updateDailyDerived();
+}
+
+function carrierHtml(rec){
+  // 自营
+  let rowsSelf = '';
+  LIVES.forEach((name,i)=>{
+    rowsSelf += '<tr><td>'+name+'</td>' +
+      '<td>'+inp(rec,'self.cost.'+i)+'</td>' +
+      '<td>'+inp(rec,'self.net.'+i)+'</td>' +
+      '<td class="roi" data-roi="'+i+'">—</td></tr>';
+  });
+  rowsSelf += '<tr class="sub"><td>商品卡</td><td class="dim">—</td><td>'+inp(rec,'self.card')+'</td><td class="dim">—</td></tr>';
+  rowsSelf += '<tr class="sub"><td>短视频</td><td class="dim">—</td><td>'+inp(rec,'self.video')+'</td><td class="dim">—</td></tr>';
+  rowsSelf += '<tr class="total"><td>合计</td><td id="sSelfCost">—</td><td id="sSelfNet">—</td><td id="sSelfRoi">—</td></tr>';
+
+  let rowsCoop = '';
+  rowsCoop += '<tr><td>直播</td><td>'+inp(rec,'coop.live')+'</td></tr>';
+  rowsCoop += '<tr class="sub"><td>商品卡</td><td>'+inp(rec,'coop.card')+'</td></tr>';
+  rowsCoop += '<tr class="sub"><td>短视频</td><td>'+inp(rec,'coop.video')+'</td></tr>';
+  rowsCoop += '<tr class="total"><td>合计</td><td id="sCoopNet">—</td></tr>';
+
+  return '' +
+  '<div class="grid2">' +
+    '<section class="card">' +
+      '<div class="card-h"><h3>按载体 · 自营</h3><span class="tag tag-self">自营</span></div>' +
+      '<div class="table-wrap"><table>' +
+        '<thead><tr><th>载体 / 项目</th><th>成本（元）</th><th>净成交（元）</th><th>净ROI</th></tr></thead>' +
+        '<tbody>'+rowsSelf+'</tbody></table></div>' +
+      '<div class="bar-line"></div>' +
+      '<div class="hint">净ROI = 净成交 ÷ 成本（保留两位小数），按单个直播间自动计算；合计行的 ROI 为直播间整体净成交 ÷ 直播间总成本。</div>' +
+    '</section>' +
+    '<section class="card">' +
+      '<div class="card-h"><h3>按载体 · 合作</h3><span class="tag tag-coop">合作</span></div>' +
+      '<div class="table-wrap"><table>' +
+        '<thead><tr><th>载体 / 项目</th><th>净成交（元）</th></tr></thead>' +
+        '<tbody>'+rowsCoop+'</tbody></table></div>' +
+      '<div class="bar-line"></div>' +
+      '<div class="hint">合作为整体直播口径，只填一个直播净成交（不拆分四个直播间），也不填成本、不计算 ROI。</div>' +
+    '</section>' +
+  '</div>' +
+  '<div class="grid2">' +
+    '<section class="card"><div class="card-h"><h3>自营净成交构成</h3></div><div class="chart" id="chartSelfMix"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>合作净成交构成</h3></div><div class="chart" id="chartCoopMix"></div></section>' +
+  '</div>';
+}
+
+function terminalHtml(rec){
+  let rowsSelf = '', rowsCoop = '';
+  TERMS.forEach((t,i)=>{
+    rowsSelf += '<tr><td>'+t+'</td><td>'+inp(rec,'selfTerm.'+i)+'</td></tr>';
+    rowsCoop += '<tr><td>'+t+'</td><td>'+inp(rec,'coopTerm.'+i)+'</td></tr>';
+  });
+  rowsSelf += '<tr class="total"><td>合计</td><td id="sTermSelf">—</td></tr>';
+  rowsCoop += '<tr class="total"><td>合计</td><td id="sTermCoop">—</td></tr>';
+
+  return '' +
+  '<div class="grid2">' +
+    '<section class="card">' +
+      '<div class="card-h"><h3>按终端 · 自营</h3><span class="tag tag-self">自营</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>终端</th><th>净成交（元）</th></tr></thead>' +
+      '<tbody>'+rowsSelf+'</tbody></table></div>' +
+    '</section>' +
+    '<section class="card">' +
+      '<div class="card-h"><h3>按终端 · 合作</h3><span class="tag tag-coop">合作</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>终端</th><th>净成交（元）</th></tr></thead>' +
+      '<tbody>'+rowsCoop+'</tbody></table></div>' +
+    '</section>' +
+  '</div>' +
+  '<div class="grid2">' +
+    '<section class="card"><div class="card-h"><h3>终端净成交占比（自营+合作）</h3></div><div class="chart" id="chartTermAll"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>自营 / 合作 净成交占比</h3></div><div class="chart" id="chartScopeMix"></div></section>' +
+  '</div>';
+}
+
+function updateDailyDerived(){
+  const rec = getRec(UI.shop, UI.date, false) || emptyRec();
+  const selfLive = recSelfLiveNet(rec), selfCost = recSelfCost(rec);
+  const selfTotal = recSelfTotal(rec), coopTotal = recCoopTotal(rec);
+
+  const set = (id,val)=>{ const el=document.getElementById(id); if(el) el.textContent = val; };
+  set('kpiDayTotal', fmtMoney(selfTotal+coopTotal));
+  set('kpiDaySelf', fmtMoney(selfTotal));
+  set('kpiDayCoop', fmtMoney(coopTotal));
+  set('kpiDayRoi', roiText(selfLive, selfCost));
+
+  if(UI.dview==='carrier'){
+    LIVES.forEach((_,i)=>{
+      const cell = document.querySelector('[data-roi="'+i+'"]');
+      if(cell) cell.textContent = roiText(n(rec.self.net[i]), n(rec.self.cost[i]));
+    });
+    set('sSelfCost', fmtMoney(selfCost));
+    set('sSelfNet', fmtMoney(selfTotal));
+    set('sSelfRoi', roiText(selfLive, selfCost));
+    set('sCoopNet', fmtMoney(coopTotal));
+
+    pieChart('chartSelfMix','自营净成交',[
+      {name:'直播间', value:selfLive},
+      {name:'商品卡', value:n(rec.self.card)},
+      {name:'短视频', value:n(rec.self.video)}
+    ], {center: fmtMoney(selfTotal)});
+    pieChart('chartCoopMix','合作净成交',[
+      {name:'直播', value:recCoopLiveNet(rec)},
+      {name:'商品卡', value:n(rec.coop.card)},
+      {name:'短视频', value:n(rec.coop.video)}
+    ], {center: fmtMoney(coopTotal)});
+  }else{
+    set('sTermSelf', fmtMoney(recSelfTermTotal(rec)));
+    set('sTermCoop', fmtMoney(recCoopTermTotal(rec)));
+    const dataAll = TERMS.map((t,i)=>({name:t, value:n(rec.selfTerm[i])+n(rec.coopTerm[i])}));
+    pieChart('chartTermAll','终端净成交',dataAll,{center: fmtMoney(recSelfTermTotal(rec)+recCoopTermTotal(rec))});
+    pieChart('chartScopeMix','自营/合作',[
+      {name:'自营', value:selfTotal},{name:'合作', value:coopTotal}
+    ],{center: fmtMoney(selfTotal+coopTotal)});
+  }
+}
+
+/* =========================================================
+   月度汇总
+   ========================================================= */
+function aggRange(sid, from, to){
+  const s = shopStore(sid);
+  const a = {
+    from:from, to:to,
+    liveNetSelf:[0,0,0,0], liveCostSelf:[0,0,0,0], coopLiveNet:0,
+    cardSelf:0, videoSelf:0, cardCoop:0, videoCoop:0,
+    termSelf:[0,0,0,0,0,0], termCoop:[0,0,0,0,0,0],
+    days:0, records:[]
+  };
+  Object.keys(s.daily).filter(k=>k>=from && k<=to).sort().forEach(k=>{
+    const r = s.daily[k];
+    const sf = r.self || {}, cp = r.coop || {};
+    const sn = sf.net || [], sc = sf.cost || [];
+    const coopLive = n(cp.live);
+    for(let i=0;i<4;i++){
+      a.liveNetSelf[i] += n(sn[i]);
+      a.liveCostSelf[i] += n(sc[i]);
+    }
+    a.coopLiveNet += coopLive;
+    a.cardSelf += n(sf.card); a.videoSelf += n(sf.video);
+    a.cardCoop += n(cp.card); a.videoCoop += n(cp.video);
+    const st = r.selfTerm||[], ct = r.coopTerm||[];
+    for(let i=0;i<6;i++){ a.termSelf[i] += n(st[i]); a.termCoop[i] += n(ct[i]); }
+    a.days++;
+    const rSelf = sum(sn) + n(sf.card) + n(sf.video);
+    const rCoop = coopLive + n(cp.card) + n(cp.video);
+    a.records.push({ date:k, self:rSelf, coop:rCoop, total:rSelf+rCoop });
+  });
+  a.selfLiveNet = sum(a.liveNetSelf);
+  a.selfCost = sum(a.liveCostSelf);
+  a.selfTotal = a.selfLiveNet + a.cardSelf + a.videoSelf;
+  a.coopTotal = a.coopLiveNet + a.cardCoop + a.videoCoop;
+  a.total = a.selfTotal + a.coopTotal;
+  a.termSelfTotal = sum(a.termSelf);
+  a.termCoopTotal = sum(a.termCoop);
+  return a;
+}
+function aggMonth(sid, ym){ return aggRange(sid, ym + '-01', ym + '-31'); }
+
+/* ---------- 汇总表行（月度 / 区间 / 年度共用） ---------- */
+function carrierRows(a){
+  let rows = '';
+  LIVES.forEach((name,i)=>{
+    const v = a.liveNetSelf[i];
+    rows += '<tr><td>直播间 · '+name+'</td><td>'+fmtPlain(v)+'</td><td class="dim">—</td><td>'+fmtPlain(v)+'</td><td>'+pctText(v,a.total)+'</td></tr>';
+  });
+  const liveAll = a.selfLiveNet + a.coopLiveNet;
+  rows += '<tr class="sub"><td>直播间合计</td><td>'+fmtPlain(a.selfLiveNet)+'</td><td>'+fmtPlain(a.coopLiveNet)+'</td><td>'+fmtPlain(liveAll)+'</td><td>'+pctText(liveAll,a.total)+'</td></tr>';
+  rows += '<tr class="sub"><td>商品卡</td><td>'+fmtPlain(a.cardSelf)+'</td><td>'+fmtPlain(a.cardCoop)+'</td><td>'+fmtPlain(a.cardSelf+a.cardCoop)+'</td><td>'+pctText(a.cardSelf+a.cardCoop,a.total)+'</td></tr>';
+  rows += '<tr class="sub"><td>短视频</td><td>'+fmtPlain(a.videoSelf)+'</td><td>'+fmtPlain(a.videoCoop)+'</td><td>'+fmtPlain(a.videoSelf+a.videoCoop)+'</td><td>'+pctText(a.videoSelf+a.videoCoop,a.total)+'</td></tr>';
+  rows += '<tr class="total"><td>净成交合计</td><td>'+fmtPlain(a.selfTotal)+'</td><td>'+fmtPlain(a.coopTotal)+'</td><td>'+fmtPlain(a.total)+'</td><td>100.0%</td></tr>';
+  return rows;
+}
+function termRows(a){
+  const termAll = a.termSelfTotal + a.termCoopTotal;
+  let trows = '';
+  TERMS.forEach((t,i)=>{
+    const tot = a.termSelf[i] + a.termCoop[i];
+    trows += '<tr><td>'+t+'</td><td>'+fmtPlain(a.termSelf[i])+'</td><td>'+fmtPlain(a.termCoop[i])+'</td><td>'+fmtPlain(tot)+'</td><td>'+pctText(tot,termAll)+'</td></tr>';
+  });
+  trows += '<tr class="total"><td>合计</td><td>'+fmtPlain(a.termSelfTotal)+'</td><td>'+fmtPlain(a.termCoopTotal)+'</td><td>'+fmtPlain(termAll)+'</td><td>100.0%</td></tr>';
+  return trows;
+}
+function dailyRows(a, emptyText){
+  if(!a.records.length){
+    return '<tr><td colspan="5" class="dim" style="text-align:center;padding:22px 0">'+(emptyText||'所选时段还没有录入每日数据')+'</td></tr>';
+  }
+  return a.records.map(r=>
+    '<tr><td>'+r.date+'</td><td>'+fmtPlain(r.self)+'</td><td>'+fmtPlain(r.coop)+'</td><td>'+fmtPlain(r.total)+'</td>' +
+    '<td><span class="edit-link" data-edit-date="'+r.date+'">编辑</span></td></tr>').join('');
+}
+function gapHint(a){
+  const termAll = a.termSelfTotal + a.termCoopTotal;
+  const diff = a.total - termAll;
+  if(termAll > 0 && Math.abs(diff) > 0.005){
+    return '　｜　<span class="warn">按终端合计 ' + fmtMoney(termAll) + '，与载体合计相差 ' + fmtMoney(diff) + '，请核对录入</span>';
+  }
+  return '';
+}
+
+function renderMonth(){
+  disposeCharts();
+  renderControls();
+  const s = shopStore(UI.shop);
+  const a = aggMonth(UI.shop, UI.month);
+  const target = n(s.monthTarget[UI.month]);
+  const rate = target>0 ? (a.total/target*100) : null;
+
+  // 载体明细表 / 终端表 / 每日明细
+  const rows = carrierRows(a);
+  const trows = termRows(a);
+  const recTable = dailyRows(a, '本月还没有录入每日数据');
+
+  const diffTxt = gapHint(a);
+
+  const liveAllM = a.selfLiveNet + a.coopLiveNet;
+  const cardAllM = a.cardSelf + a.cardCoop;
+  const videoAllM = a.videoSelf + a.videoCoop;
+  const termAllM = a.termSelfTotal + a.termCoopTotal;
+  const prevMonthTotal = aggMonth(UI.shop, ymShift(UI.month,-1)).total;
+  const sumM = sumCard('本期汇总数据', UI.month+' · 净成交 = 自营 + 合作', [
+    sumTile('净成交合计', fmtMoney(a.total), prevMonthTotal>0 ? ('较上月 '+growthText(a.total, prevMonthTotal)) : '上月无数据', 'hero'),
+    sumTile('自营净成交', fmtMoney(a.selfTotal), '占 '+pct1(a.selfTotal,a.total)),
+    sumTile('合作净成交', fmtMoney(a.coopTotal), '占 '+pct1(a.coopTotal,a.total)),
+    sumTile('自营直播成本', fmtMoney(a.selfCost), '净ROI '+roiText(a.selfLiveNet,a.selfCost)),
+    sumTile('日均净成交', fmtMoney(a.days>0 ? a.total/a.days : 0), a.days+' 天录入')
+  ],[
+    sumTag('直播间', fmtMoney(liveAllM), pct1(liveAllM,a.total)),
+    sumTag('商品卡', fmtMoney(cardAllM), pct1(cardAllM,a.total)),
+    sumTag('短视频', fmtMoney(videoAllM), pct1(videoAllM,a.total)),
+    sumTag('终端合计', fmtMoney(termAllM), '第一终端 '+topTermName(a)+' '+pct1(topTermVal(a),termAllM))
+  ]);
+
+  document.getElementById('view').innerHTML =
+  '<section class="card toolbar"><div class="toolbar-row">' +
+    '<div class="hint"><span class="dot"></span>'+UI.month+' 共录入 <b>'+a.days+'</b> 天数据，下表由每日数据自动汇总。'+diffTxt+'</div>' +
+    '<div class="field"><label>月度目标（元）</label><input type="text" inputmode="decimal" class="num wide" id="monthTarget" value="'+(target?target:'')+'" placeholder="0.00"></div>' +
+  '</div></section>' +
+  '<div class="kpis">' +
+    '<div class="kpi"><span>月度净成交合计</span><b class="green" id="kMTotal">'+fmtMoney(a.total)+'</b></div>' +
+    '<div class="kpi"><span>自营净成交</span><b class="sm" id="kMSelf">'+fmtMoney(a.selfTotal)+'</b></div>' +
+    '<div class="kpi"><span>合作净成交</span><b class="sm" id="kMCoop">'+fmtMoney(a.coopTotal)+'</b></div>' +
+    '<div class="kpi"><span>自营直播间成本</span><b class="sm">'+fmtMoney(a.selfCost)+'</b></div>' +
+    '<div class="kpi"><span>直播间净ROI</span><b class="sm">'+roiText(a.selfLiveNet,a.selfCost)+'</b></div>' +
+    '<div class="kpi"><span>月度目标 / 完成率</span><b class="sm gold" id="kMTarget">'+(target>0?(fmtMoney(target)+' / '+(rate===null?'—':rate.toFixed(1)+'%')):'未设置')+'</b></div>' +
+  '</div>' +
+  '<div class="grid2">' +
+    '<section class="card"><div class="card-h"><h3>月度数据表 · 按载体</h3><span class="tag tag-self">自动汇总</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>载体 / 项目</th><th>自营净成交</th><th>合作净成交</th><th>合计</th><th>占比</th></tr></thead>' +
+      '<tbody>'+rows+'</tbody></table></div></section>' +
+    '<section class="card"><div class="card-h"><h3>月度数据表 · 按终端</h3><span class="tag tag-self">自动汇总</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>终端</th><th>自营</th><th>合作</th><th>合计</th><th>占比</th></tr></thead>' +
+      '<tbody>'+trows+'</tbody></table></div></section>' +
+  '</div>' +
+  sumM +
+  '<div class="grid3">' +
+    '<section class="card"><div class="card-h"><h3>载体占比</h3></div><div class="chart" id="chMCarrier"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>直播间占比</h3></div><div class="chart" id="chMLive"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>终端占比</h3></div><div class="chart" id="chMTerm"></div></section>' +
+  '</div>' +
+  '<section class="card"><div class="card-h"><h3>本月每日明细</h3><span class="hint">点击「编辑」可直接跳转该日录入</span></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>日期</th><th>自营净成交</th><th>合作净成交</th><th>合计</th><th>操作</th></tr></thead>' +
+    '<tbody>'+recTable+'</tbody></table></div></section>';
+
+  const prevA = aggMonth(UI.shop, ymShift(UI.month,-1));
+  applyReport({
+    kind:'month',
+    title: UI.month.slice(0,4)+' 年 '+(+UI.month.slice(5,7))+' 月度经营报告',
+    period: UI.month+'（01 ~ '+daysInMonth(UI.month)+'）',
+    note:'口径：净成交 = 自营（四间直播间 + 商品卡 + 短视频）+ 合作（直播 + 商品卡 + 短视频）；金额保留两位小数；净 ROI = 净成交 ÷ 成本，按单个直播间计算，合计行取直播间整体口径。',
+    a:a, prev:prevA, prevLabel:ymShift(UI.month,-1), target:target, spanDays:daysInMonth(UI.month),
+    months:null
+  });
+
+  pieChart('chMCarrier','载体',[
+    {name:'直播间', value:a.selfLiveNet+a.coopLiveNet},
+    {name:'商品卡', value:a.cardSelf+a.cardCoop},
+    {name:'短视频', value:a.videoSelf+a.videoCoop}
+  ],{center:fmtMoney(a.total)});
+  pieChart('chMLive','直播间', LIVES.map((name,i)=>({name:'自营 · '+name, value:a.liveNetSelf[i]}))
+      .concat(a.coopLiveNet>0 ? [{name:'合作直播', value:a.coopLiveNet}] : []),
+    {center:fmtMoney(a.selfLiveNet+a.coopLiveNet)});
+  pieChart('chMTerm','终端',TERMS.map((t,i)=>({name:t, value:a.termSelf[i]+a.termCoop[i]})),
+    {center:fmtMoney(a.termSelfTotal+a.termCoopTotal)});
+}
+
+/* =========================================================
+   月/年对比（同一店铺，两个时段）
+   ========================================================= */
+function ymShift(ym, k){
+  const y = +ym.slice(0,4), m = +ym.slice(5,7);
+  const d = new Date(y, m-1+k, 1);
+  return d.getFullYear()+'-'+pad(d.getMonth()+1);
+}
+function daysInMonth(ym){
+  const y = +ym.slice(0,4), m = +ym.slice(5,7);
+  return new Date(y, m, 0).getDate();
+}
+function growthText(va, vb){
+  if(va===null||vb===null||va===undefined||vb===undefined) return '—';
+  if(!(vb>0)) return '—';
+  const g = (va-vb)/vb*100;
+  return (g>0?'+':'') + g.toFixed(1) + '%';
+}
+function growthCls(va, vb){
+  if(va===null||vb===null||va===undefined||vb===undefined||!(vb>0)) return '';
+  const g = (va-vb)/vb*100;
+  if(Math.abs(g) < 0.05) return '';
+  return g>0 ? 'pos' : 'neg';
+}
+function cmpSpec(){
+  if(UI.cmpMode==='year'){
+    const yA = UI.cmpYearA, yB = UI.cmpYearB;
+    return { kind:'year', fromA:yA+'-01-01', toA:yA+'-12-31', fromB:yB+'-01-01', toB:yB+'-12-31',
+      labelA:yA+' 年', labelB:yB+' 年' };
+  }
+  const mA = UI.cmpMonthA, mB = UI.cmpMonthB;
+  return { kind:'month', fromA:mA+'-01', toA:mA+'-31', fromB:mB+'-01', toB:mB+'-31',
+    labelA:mA, labelB:mB };
+}
+function cmpMetricRow(label, va, vb, type){
+  let ca, cb, cd;
+  if(type==='int'){
+    ca = String(va||0); cb = String(vb||0); cd = (va===vb) ? '0' : signedPlain(va-vb, 0);
+  }else if(type==='roi'){
+    ca = (va===null) ? '—' : fmtPlain(va);
+    cb = (vb===null) ? '—' : fmtPlain(vb);
+    cd = (va===null||vb===null) ? '—' : signedPlain(va-vb);
+  }else{
+    ca = fmtMoney(va); cb = fmtMoney(vb); cd = signedMoney(va-vb);
+  }
+  return '<tr><td>'+label+'</td><td>'+ca+'</td><td>'+cb+'</td>' +
+    '<td class="'+signCls(va,vb)+'">'+cd+'</td>' +
+    '<td class="'+growthCls(va,vb)+'">'+growthText(va,vb)+'</td></tr>';
+}
+function cmpCellRow(label, va, vb, isTotal){
+  const cls = isTotal ? ' class="total"' : '';
+  return '<tr'+cls+'><td>'+label+'</td><td>'+fmtPlain(va)+'</td><td>'+fmtPlain(vb)+'</td>' +
+    '<td class="'+signCls(va,vb)+'">'+signedPlain(va-vb)+'</td>' +
+    '<td class="'+growthCls(va,vb)+'">'+growthText(va,vb)+'</td></tr>';
+}
+
+function renderCompare(){
+  disposeCharts();
+  renderControls();
+  const spec = cmpSpec();
+  const A = aggRange(UI.shop, spec.fromA, spec.toA);
+  const B = aggRange(UI.shop, spec.fromB, spec.toB);
+  const isMonth = spec.kind==='month';
+
+  const roiA = roiOf(A.selfLiveNet, A.selfCost);
+  const roiB = roiOf(B.selfLiveNet, B.selfCost);
+  const avgA = A.days>0 ? A.total/A.days : 0;
+  const avgB = B.days>0 ? B.total/B.days : 0;
+
+  const metricRows =
+    cmpMetricRow('净成交合计', A.total, B.total, 'money') +
+    cmpMetricRow('自营净成交', A.selfTotal, B.selfTotal, 'money') +
+    cmpMetricRow('合作净成交', A.coopTotal, B.coopTotal, 'money') +
+    cmpMetricRow('自营直播间净成交', A.selfLiveNet, B.selfLiveNet, 'money') +
+    cmpMetricRow('商品卡净成交', A.cardSelf+A.cardCoop, B.cardSelf+B.cardCoop, 'money') +
+    cmpMetricRow('短视频净成交', A.videoSelf+A.videoCoop, B.videoSelf+B.videoCoop, 'money') +
+    cmpMetricRow('自营直播间成本', A.selfCost, B.selfCost, 'money') +
+    cmpMetricRow('直播间净ROI', roiA, roiB, 'roi') +
+    cmpMetricRow('日均净成交', avgA, avgB, 'money') +
+    cmpMetricRow('录入天数', A.days, B.days, 'int');
+
+  const liveAllA = A.selfLiveNet + A.coopLiveNet, liveAllB = B.selfLiveNet + B.coopLiveNet;
+  const cardAllA = A.cardSelf + A.cardCoop, cardAllB = B.cardSelf + B.cardCoop;
+  const videoAllA = A.videoSelf + A.videoCoop, videoAllB = B.videoSelf + B.videoCoop;
+
+  let carrierRows = '';
+  LIVES.forEach((nm,i)=>{
+    carrierRows += cmpCellRow('直播间 · '+nm, A.liveNetSelf[i], B.liveNetSelf[i]);
+  });
+  carrierRows +=
+    cmpCellRow('直播间合计', liveAllA, liveAllB) +
+    cmpCellRow('商品卡', cardAllA, cardAllB) +
+    cmpCellRow('短视频', videoAllA, videoAllB) +
+    cmpCellRow('净成交合计', A.total, B.total, true);
+
+  let termRows = '';
+  TERMS.forEach((t,i)=>{
+    termRows += cmpCellRow(t, A.termSelf[i]+A.termCoop[i], B.termSelf[i]+B.termCoop[i]);
+  });
+  const termAllA = A.termSelfTotal + A.termCoopTotal, termAllB = B.termSelfTotal + B.termCoopTotal;
+  termRows += cmpCellRow('合计', termAllA, termAllB, true);
+
+  /* 逐日 / 逐月明细 */
+  const dim = isMonth ? Math.max(daysInMonth(UI.cmpMonthA), daysInMonth(UI.cmpMonthB)) : 12;
+  const keyOf = d => isMonth ? +d.slice(8,10) : +d.slice(5,7);
+  const keyA = {}, keyB = {};
+  A.records.forEach(r=>{ const k = keyOf(r.date); keyA[k] = (keyA[k]||0) + r.total; });
+  B.records.forEach(r=>{ const k = keyOf(r.date); keyB[k] = (keyB[k]||0) + r.total; });
+
+  const names = [], sA = [], sB = [];
+  let periodRows = '';
+  for(let i=1;i<=dim;i++){
+    const nm = isMonth ? (pad(i)+'日') : (i+' 月');
+    names.push(isMonth ? pad(i) : (i+'月'));
+    sA.push(n(keyA[i])); sB.push(n(keyB[i]));
+    if(isMonth && !(keyA[i]>0) && !(keyB[i]>0)) continue;
+    periodRows += cmpCellRow(nm, n(keyA[i]), n(keyB[i]));
+  }
+  if(!periodRows){
+    periodRows = '<tr><td colspan="5" class="dim" style="text-align:center;padding:22px 0">这两个月都还没有录入每日数据</td></tr>';
+  }else{
+    periodRows += cmpCellRow(isMonth ? '合计' : '年度合计', A.total, B.total, true);
+  }
+
+  const diffHint = (function(){
+    const dA = A.total - termAllA, dB = B.total - termAllB;
+    let s = '';
+    if(Math.abs(dA) > 0.005) s += '　｜　' + spec.labelA + ' 按终端与按载体相差 ' + fmtMoney(dA);
+    if(Math.abs(dB) > 0.005) s += '　｜　' + spec.labelB + ' 按终端与按载体相差 ' + fmtMoney(dB);
+    return s ? '<span class="warn">'+s.replace(/^　｜　/,'')+'</span>' : '';
+  })();
+
+  const headWord = isMonth ? '环比' : '同比';
+  const lead = (function(){
+    const d = A.total - B.total;
+    if(Math.abs(d) < 0.005) return '两个时段净成交持平';
+    return (d>0 ? spec.labelA+' 高于 '+spec.labelB : spec.labelB+' 高于 '+spec.labelA) + ' ' + fmtMoney(Math.abs(d)) +
+      '（' + growthText(A.total, B.total) + '）';
+  })();
+
+  const sumC = sumCard('对比汇总数据', spec.labelA+' vs '+spec.labelB+' · 差额 = A − B', [
+    sumTile('A　'+spec.labelA, fmtMoney(A.total), '日均 '+fmtMoney(avgA), 'hero'),
+    sumTile('B　'+spec.labelB, fmtMoney(B.total), '日均 '+fmtMoney(avgB)),
+    sumTile('差额 A − B', signSpanMoney(A.total-B.total), A.total>=B.total ? 'A 高于 B' : 'B 高于 A'),
+    sumTile(headWord, growthText(A.total,B.total), '录入 '+A.days+' / '+B.days+' 天'),
+    sumTile('净ROI', (roiA===null?'—':roiA.toFixed(2))+' / '+(roiB===null?'—':roiB.toFixed(2)), 'A / B')
+  ],[
+    sumTag('直播间差额', signSpanMoney(liveAllA-liveAllB), pct1(liveAllA,A.total)+' → '+pct1(liveAllB,B.total)),
+    sumTag('商品卡差额', signSpanMoney(cardAllA-cardAllB), pct1(cardAllA,A.total)+' → '+pct1(cardAllB,B.total)),
+    sumTag('短视频差额', signSpanMoney(videoAllA-videoAllB), pct1(videoAllA,A.total)+' → '+pct1(videoAllB,B.total)),
+    sumTag('终端差额', signSpanMoney(termAllA-termAllB), '第一终端 '+topTermName(A)+(topTermName(A)===topTermName(B) ? (' '+pct1(topTermVal(A),termAllA)) : (' → '+topTermName(B))))
+  ]);
+
+  document.getElementById('view').innerHTML =
+  '<section class="card toolbar"><div class="toolbar-row">' +
+    '<div class="hint"><span class="dot"></span>对比 <b>'+spec.labelA+'</b> 与 <b>'+spec.labelB+'</b>；' +
+      spec.labelA+' 录入 '+A.days+' 天，'+spec.labelB+' 录入 '+B.days+' 天。' +
+      '差额 = A − B，增长率 =（A − B）÷ B，用于'+headWord+'参考。'+diffHint+'</div>' +
+  '</div></section>' +
+
+  '<div class="cmp-head">' +
+    '<div class="cmp-card"><span>A　'+esc(spec.labelA)+'</span><b class="pos">'+fmtMoney(A.total)+'</b>' +
+      '<em>自营 '+fmtMoney(A.selfTotal)+'　｜　合作 '+fmtMoney(A.coopTotal)+'　｜　日均 '+fmtMoney(avgA)+'</em></div>' +
+    '<div class="cmp-card b"><span>B　'+esc(spec.labelB)+'</span><b style="color:#9C7A0E">'+fmtMoney(B.total)+'</b>' +
+      '<em>自营 '+fmtMoney(B.selfTotal)+'　｜　合作 '+fmtMoney(B.coopTotal)+'　｜　日均 '+fmtMoney(avgB)+'</em></div>' +
+  '</div>' +
+
+  '<section class="card" style="margin-bottom:16px"><div class="card-h"><h3>核心指标对比</h3>' +
+    '<span class="hint">'+lead+'</span></div>' +
+    '<div class="table-wrap"><table class="cmp"><thead><tr><th>指标</th><th>'+esc(spec.labelA)+'</th><th>'+esc(spec.labelB)+'</th>' +
+    '<th>差额</th><th>'+headWord+'</th></tr></thead><tbody>'+metricRows+'</tbody></table></div>' +
+    '<div class="bar-line"></div>' +
+    '<div class="hint">增长率绿色=增长、红色=下降；成本类指标「增长」意味着投入更多，需对照净成交与 ROI 一起看。</div></section>' +
+
+  sumC +
+  '<div class="grid3">' +
+    '<section class="card"><div class="card-h"><h3>'+(isMonth?'逐日':'逐月')+'净成交趋势</h3></div><div class="chart" id="chCmpTrend"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>载体结构对比</h3></div><div class="chart" id="chCmpCarrier"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>终端结构对比</h3></div><div class="chart" id="chCmpTerm"></div></section>' +
+  '</div>' +
+
+  '<div class="grid2">' +
+    '<section class="card"><div class="card-h"><h3>载体明细对比</h3><span class="tag tag-self">单位：元</span></div>' +
+      '<div class="table-wrap"><table class="cmp"><thead><tr><th>项目</th><th>'+esc(spec.labelA)+'</th><th>'+esc(spec.labelB)+'</th>' +
+      '<th>差额</th><th>'+headWord+'</th></tr></thead><tbody>'+carrierRows+'</tbody></table></div></section>' +
+    '<section class="card"><div class="card-h"><h3>终端明细对比</h3><span class="tag tag-self">单位：元</span></div>' +
+      '<div class="table-wrap"><table class="cmp"><thead><tr><th>终端</th><th>'+esc(spec.labelA)+'</th><th>'+esc(spec.labelB)+'</th>' +
+      '<th>差额</th><th>'+headWord+'</th></tr></thead><tbody>'+termRows+'</tbody></table></div></section>' +
+  '</div>' +
+
+  '<section class="card"><div class="card-h"><h3>'+(isMonth?'逐日':'逐月')+'明细对比</h3>' +
+    '<span class="hint">'+esc(spec.labelA)+' 对比 '+esc(spec.labelB)+'，共 '+dim+(isMonth?' 天':' 个月')+'</span></div>' +
+    '<div class="table-wrap"><table class="cmp"><thead><tr><th>'+(isMonth?'日期':'月份')+'</th><th>'+esc(spec.labelA)+'</th><th>'+esc(spec.labelB)+'</th>' +
+    '<th>差额</th><th>'+headWord+'</th></tr></thead><tbody>'+periodRows+'</tbody></table></div></section>';
+
+  applyReport({
+    kind: isMonth ? 'month' : 'year',
+    title: (isMonth?'月度':'年度')+'对比分析报告',
+    period: spec.labelA+' vs '+spec.labelB,
+    note:'口径：A = '+spec.labelA+'，B = '+spec.labelB+'；差额 = A − B，增长率 =（A − B）÷ B；净 ROI 仅对自营直播间计算，合作只记净成交、不计成本。',
+    a:A, prev:B, prevLabel:spec.labelB, target:0, spanDays:dim,
+    unitWord:'A（'+spec.labelA+'）',
+    months:null
+  }, {tables:false});
+
+  lineChart('chCmpTrend', names, sA, sB, spec.labelA, spec.labelB);
+  groupBar('chCmpCarrier', ['直播间','商品卡','短视频'], [liveAllA, cardAllA, videoAllA], [liveAllB, cardAllB, videoAllB], spec.labelA, spec.labelB);
+  groupBar('chCmpTerm', TERMS, TERMS.map((t,i)=>A.termSelf[i]+A.termCoop[i]), TERMS.map((t,i)=>B.termSelf[i]+B.termCoop[i]), spec.labelA, spec.labelB);
+}
+
+
+/* =========================================================
+   区间汇总（自定义起止日期）
+   ========================================================= */
+function renderRange(){
+  disposeCharts();
+  renderControls();
+  const from = UI.rangeFrom, to = UI.rangeTo;
+  const a = aggRange(UI.shop, from, to);
+  const days = a.days;
+  const avg = days>0 ? a.total/days : 0;
+
+  const liveAllR = a.selfLiveNet + a.coopLiveNet;
+  const cardAllR = a.cardSelf + a.cardCoop;
+  const videoAllR = a.videoSelf + a.videoCoop;
+  const termAllR = a.termSelfTotal + a.termCoopTotal;
+  const sumR = sumCard('本区间汇总数据', from+' ~ '+to, [
+    sumTile('区间净成交合计', fmtMoney(a.total), '日均 '+fmtMoney(avg), 'hero'),
+    sumTile('自营净成交', fmtMoney(a.selfTotal), '占 '+pct1(a.selfTotal,a.total)),
+    sumTile('合作净成交', fmtMoney(a.coopTotal), '占 '+pct1(a.coopTotal,a.total)),
+    sumTile('自营直播成本', fmtMoney(a.selfCost), '净ROI '+roiText(a.selfLiveNet,a.selfCost)),
+    sumTile('录入天数', String(a.days), '共 '+daysBetween(from, to)+' 天')
+  ],[
+    sumTag('直播间', fmtMoney(liveAllR), pct1(liveAllR,a.total)),
+    sumTag('商品卡', fmtMoney(cardAllR), pct1(cardAllR,a.total)),
+    sumTag('短视频', fmtMoney(videoAllR), pct1(videoAllR,a.total)),
+    sumTag('终端合计', fmtMoney(termAllR), '第一终端 '+topTermName(a)+' '+pct1(topTermVal(a),termAllR))
+  ]);
+
+  document.getElementById('view').innerHTML =
+  '<section class="card toolbar"><div class="toolbar-row">' +
+    '<div class="hint"><span class="dot"></span>统计区间 <b>'+from+' 至 '+to+'</b>，共 '+days+' 天有录入数据，下表由每日数据自动汇总。'+gapHint(a)+'</div>' +
+    '<div class="seg" id="rangePreset">' +
+      '<button data-range="mtd">本月</button>' +
+      '<button data-range="d7">近 7 天</button>' +
+      '<button data-range="d30">近 30 天</button>' +
+    '</div>' +
+  '</div></section>' +
+  '<div class="kpis">' +
+    '<div class="kpi"><span>区间净成交合计</span><b class="green">'+fmtMoney(a.total)+'</b></div>' +
+    '<div class="kpi"><span>自营净成交</span><b class="sm">'+fmtMoney(a.selfTotal)+'</b></div>' +
+    '<div class="kpi"><span>合作净成交</span><b class="sm">'+fmtMoney(a.coopTotal)+'</b></div>' +
+    '<div class="kpi"><span>自营直播间成本</span><b class="sm">'+fmtMoney(a.selfCost)+'</b></div>' +
+    '<div class="kpi"><span>直播间净ROI</span><b class="sm">'+roiText(a.selfLiveNet,a.selfCost)+'</b></div>' +
+    '<div class="kpi"><span>日均净成交</span><b class="sm">'+fmtMoney(avg)+'</b></div>' +
+  '</div>' +
+  '<div class="grid2">' +
+    '<section class="card"><div class="card-h"><h3>区间数据表 · 按载体</h3><span class="tag tag-self">自动汇总</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>载体 / 项目</th><th>自营净成交</th><th>合作净成交</th><th>合计</th><th>占比</th></tr></thead>' +
+      '<tbody>'+carrierRows(a)+'</tbody></table></div></section>' +
+    '<section class="card"><div class="card-h"><h3>区间数据表 · 按终端</h3><span class="tag tag-self">自动汇总</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>终端</th><th>自营</th><th>合作</th><th>合计</th><th>占比</th></tr></thead>' +
+      '<tbody>'+termRows(a)+'</tbody></table></div></section>' +
+  '</div>' +
+  sumR +
+  '<div class="grid3">' +
+    '<section class="card"><div class="card-h"><h3>载体占比</h3></div><div class="chart" id="chRCarrier"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>直播间占比</h3></div><div class="chart" id="chRLive"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>终端占比</h3></div><div class="chart" id="chRTerm"></div></section>' +
+  '</div>' +
+  '<section class="card"><div class="card-h"><h3>区间每日明细</h3><span class="hint">点击「编辑」可直接跳转该日录入</span></div>' +
+    '<div class="table-wrap"><table><thead><tr><th>日期</th><th>自营净成交</th><th>合作净成交</th><th>合计</th><th>操作</th></tr></thead>' +
+    '<tbody>'+dailyRows(a)+'</tbody></table></div></section>';
+
+  const spanLen = daysBetween(from, to);
+  const prevTo = addDays(from, -1);
+  const prevFrom = addDays(prevTo, -(spanLen-1));
+  applyReport({
+    kind:'range',
+    title:'区间经营报告',
+    period: from+' ~ '+to,
+    note:'口径：区间内每日录入数据累加，仅统计有录入的日期；净 ROI = 净成交 ÷ 成本（自营直播间）。对比列为等长的上一区间。',
+    a:a, prev:aggRange(UI.shop, prevFrom, prevTo), prevLabel:'上一等长区间（'+prevFrom+' ~ '+prevTo+'）',
+    target:0, spanDays:spanLen, months:null
+  });
+
+  pieChart('chRCarrier','载体',[
+    {name:'直播间', value:a.selfLiveNet+a.coopLiveNet},
+    {name:'商品卡', value:a.cardSelf+a.cardCoop},
+    {name:'短视频', value:a.videoSelf+a.videoCoop}
+  ],{center:fmtMoney(a.total)});
+  pieChart('chRLive','直播间', LIVES.map((name,i)=>({name:'自营 · '+name, value:a.liveNetSelf[i]}))
+      .concat(a.coopLiveNet>0 ? [{name:'合作直播', value:a.coopLiveNet}] : []),
+    {center:fmtMoney(a.selfLiveNet+a.coopLiveNet)});
+  pieChart('chRTerm','终端',TERMS.map((t,i)=>({name:t, value:a.termSelf[i]+a.termCoop[i]})),
+    {center:fmtMoney(a.termSelfTotal+a.termCoopTotal)});
+}
+
+/* =========================================================
+   年度汇总
+   ========================================================= */
+function aggYear(sid, y){
+  const months = [];
+  for(let m=1;m<=12;m++){
+    const ym = y + '-' + pad(m);
+    const a = aggMonth(sid, ym);
+    months.push({ m:m, ym:ym, a:a });
+  }
+  const tot = {
+    self:0, coop:0, total:0,
+    liveSelf:0, liveCoop:0, cardSelf:0, cardCoop:0, videoSelf:0, videoCoop:0,
+    cost:0, liveSelfNet:0,
+    termSelf:[0,0,0,0,0,0], termCoop:[0,0,0,0,0,0]
+  };
+  months.forEach(x=>{
+    const a = x.a;
+    tot.self += a.selfTotal; tot.coop += a.coopTotal; tot.total += a.total;
+    tot.liveSelf += a.selfLiveNet; tot.liveCoop += a.coopLiveNet;
+    tot.cardSelf += a.cardSelf; tot.cardCoop += a.cardCoop;
+    tot.videoSelf += a.videoSelf; tot.videoCoop += a.videoCoop;
+    tot.cost += a.selfCost; tot.liveSelfNet += a.selfLiveNet;
+    for(let i=0;i<6;i++){ tot.termSelf[i] += a.termSelf[i]; tot.termCoop[i] += a.termCoop[i]; }
+  });
+  return { months, tot };
+}
+
+function renderYear(){
+  disposeCharts();
+  renderControls();
+  const s = shopStore(UI.shop);
+  const { months, tot } = aggYear(UI.shop, UI.year);
+  const yearTarget = n(s.yearTarget[UI.year]);
+  const rate = yearTarget>0 ? (tot.total/yearTarget*100) : null;
+
+  let rows = '';
+  let best = null;
+  months.forEach(x=>{
+    const a = x.a;
+    const mt = n(s.monthTarget[x.ym]);
+    const mr = mt>0 ? (a.total/mt*100).toFixed(1)+'%' : '—';
+    if(a.total>0 && (!best || a.total>best.a.total)) best = x;
+    rows += '<tr><td>'+UI.year+'-'+pad(x.m)+'</td><td>'+fmtPlain(a.selfTotal)+'</td><td>'+fmtPlain(a.coopTotal)+
+      '</td><td>'+fmtPlain(a.total)+'</td><td>'+pctText(a.total,tot.total)+'</td>' +
+      '<td>'+(mt>0?fmtPlain(mt):'<span class="dim">未设置</span>')+'</td><td>'+mr+'</td></tr>';
+  });
+  rows += '<tr class="total"><td>年度合计</td><td>'+fmtPlain(tot.self)+'</td><td>'+fmtPlain(tot.coop)+'</td><td>'+fmtPlain(tot.total)+'</td><td>100.0%</td><td class="dim">—</td><td id="yTotalRate">'+(yearTarget>0?(rate===null?'—':rate.toFixed(1)+'%'):'—')+'</td></tr>';
+
+  const liveAllY = tot.liveSelf + tot.liveCoop;
+  const cardAllY = tot.cardSelf + tot.cardCoop;
+  const videoAllY = tot.videoSelf + tot.videoCoop;
+  const termAllY = sum(tot.termSelf) + sum(tot.termCoop);
+  const termArrY = TERMS.map((t,i)=>({name:t, v:n(tot.termSelf[i])+n(tot.termCoop[i])})).sort((x,y)=>y.v-x.v);
+  const sumY = sumCard('本年度汇总数据', UI.year+' 年 · 年度 = 12 个月度汇总累加', [
+    sumTile('全年净成交', fmtMoney(tot.total), yearTarget>0 ? ('达成年度目标 '+(tot.total/yearTarget*100).toFixed(1)+'%') : '未设置年度目标', 'hero'),
+    sumTile('自营净成交', fmtMoney(tot.self), '占 '+pct1(tot.self,tot.total)),
+    sumTile('合作净成交', fmtMoney(tot.coop), '占 '+pct1(tot.coop,tot.total)),
+    sumTile('自营直播成本', fmtMoney(tot.cost), '净ROI '+roiText(tot.liveSelfNet,tot.cost)),
+    sumTile('月均净成交', fmtMoney(tot.total/12), best ? ('最高 '+best.ym+' '+fmtMoney(best.a.total)) : '—')
+  ],[
+    sumTag('直播间', fmtMoney(liveAllY), pct1(liveAllY,tot.total)),
+    sumTag('商品卡', fmtMoney(cardAllY), pct1(cardAllY,tot.total)),
+    sumTag('短视频', fmtMoney(videoAllY), pct1(videoAllY,tot.total)),
+    sumTag('终端合计', fmtMoney(termAllY), '第一终端 '+termArrY[0].name+' '+pct1(termArrY[0].v,termAllY))
+  ]);
+
+  document.getElementById('view').innerHTML =
+  '<section class="card toolbar"><div class="toolbar-row">' +
+    '<div class="hint"><span class="dot"></span>'+UI.year+' 年数据由 12 个月度汇总自动整合，月度数据来自每日录入。</div>' +
+    '<div class="field"><label>年度目标（元）</label><input type="text" inputmode="decimal" class="num wide" id="yearTarget" value="'+(yearTarget?yearTarget:'')+'" placeholder="0.00"></div>' +
+  '</div></section>' +
+  '<div class="kpis">' +
+    '<div class="kpi"><span>年度净成交合计</span><b class="green">'+fmtMoney(tot.total)+'</b></div>' +
+    '<div class="kpi"><span>自营净成交</span><b class="sm">'+fmtMoney(tot.self)+'</b></div>' +
+    '<div class="kpi"><span>合作净成交</span><b class="sm">'+fmtMoney(tot.coop)+'</b></div>' +
+    '<div class="kpi"><span>自营直播间成本</span><b class="sm">'+fmtMoney(tot.cost)+'</b></div>' +
+    '<div class="kpi"><span>直播间净ROI</span><b class="sm">'+roiText(tot.liveSelfNet,tot.cost)+'</b></div>' +
+    '<div class="kpi"><span>年度目标 / 完成率</span><b class="sm gold" id="kYTarget">'+(yearTarget>0?(fmtMoney(yearTarget)+' / '+(rate===null?'—':rate.toFixed(1)+'%')):'未设置')+'</b></div>' +
+  '</div>' +
+  '<section class="card" style="margin-bottom:16px"><div class="card-h"><h3>年度数据表 · 逐月整合</h3>' +
+    (best?'<span class="hint">最佳月份：'+best.ym+'（'+fmtMoney(best.a.total)+'）</span>':'')+'</div>' +
+    '<div class="table-wrap"><table><thead><tr><th>月份</th><th>自营净成交</th><th>合作净成交</th><th>合计</th><th>占全年</th><th>月度目标</th><th>完成率</th></tr></thead>' +
+    '<tbody>'+rows+'</tbody></table></div></section>' +
+  sumY +
+  '<div class="grid3">' +
+    '<section class="card"><div class="card-h"><h3>月度净成交趋势</h3></div><div class="chart" id="chYTrend"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>载体占比（全年）</h3></div><div class="chart" id="chYCarrier"></div></section>' +
+    '<section class="card"><div class="card-h"><h3>终端占比（全年）</h3></div><div class="chart" id="chYTerm"></div></section>' +
+  '</div>';
+
+  const aY = aggRange(UI.shop, UI.year+'-01-01', UI.year+'-12-31');
+  const prevY = aggRange(UI.shop, (+UI.year-1)+'-01-01', (+UI.year-1)+'-12-31');
+  const leapY = new Date(+UI.year, 1, 29).getMonth() === 1;
+  applyReport({
+    kind:'year',
+    title: UI.year+' 年度经营报告',
+    period: UI.year+' 年 01-01 ~ 12-31',
+    note:'口径：年度 = 12 个月度汇总（即每日录入）累加；净成交含自营与合作；净 ROI 仅对自营直播间计算（合作只记净成交、不计成本）；金额两位小数。',
+    a:aY, prev:prevY, prevLabel:(+UI.year-1)+' 年', target:yearTarget, spanDays:(leapY?366:365),
+    months:months
+  });
+
+  barChart('chYTrend', months.map(x=>x.m+'月'), months.map(x=>x.a.total), '净成交');
+  pieChart('chYCarrier','载体',[
+    {name:'直播间', value:tot.liveSelf+tot.liveCoop},
+    {name:'商品卡', value:tot.cardSelf+tot.cardCoop},
+    {name:'短视频', value:tot.videoSelf+tot.videoCoop}
+  ],{center:fmtMoney(tot.total)});
+  pieChart('chYTerm','终端',TERMS.map((t,i)=>({name:t, value:tot.termSelf[i]+tot.termCoop[i]})),
+    {center:fmtMoney(sum(tot.termSelf)+sum(tot.termCoop))});
+}
+
+
+
+/* ---------- 汇总数据框 ---------- */
+function sumTile(label, value, sub, cls){
+  const subCls = sub && /^[−-]/.test(String(sub)) ? ' class="down"' : (/^\+/.test(String(sub)) ? ' class="up"' : '');
+  return '<div class="sum-cell'+(cls==='hero'?' big':'')+'"><span>'+label+'</span><b>'+value+'</b>'+
+    (sub?'<em'+subCls+'>'+sub+'</em>':'')+'</div>';
+}
+function sumTag(label, value, sub){
+  return '<div class="sum-tag"><i></i><span>'+label+'</span><b>'+value+'</b>'+(sub?'<em>'+sub+'</em>':'')+'</div>';
+}
+function sumCard(title, hint, hero, bar){
+  return '<section class="card sum-card">'+
+    '<div class="sum-top"><span class="sum-bar-accent"></span><span class="sum-title">'+title+'</span>'+
+      '<span class="sum-hint">'+hint+'</span></div>'+
+    '<div class="sum-row">'+hero.join('')+'</div>'+
+    ((bar && bar.length) ? ('<div class="sum-div"></div><div class="sum-tags">'+bar.join('')+'</div>') : '')+
+  '</section>';
+}
+function topTermName(a){
+  var arr = TERMS.map(function(t,i){ return n(a.termSelf[i]) + n(a.termCoop[i]); });
+  var mx = arr.reduce(function(m,v){ return Math.max(m,v); }, 0);
+  if(!(mx>0)) return '—';
+  return TERMS[arr.indexOf(mx)];
+}
+function topTermVal(a){
+  var arr = TERMS.map(function(t,i){ return n(a.termSelf[i]) + n(a.termCoop[i]); });
+  return arr.reduce(function(m,v){ return Math.max(m,v); }, 0);
+}
+function signSpanMoney(v){
+  return '<span class="'+(v>0?'pos':(v<0?'neg':''))+'">'+signedMoney(v)+'</span>';
+}
+/* =========================================================
+   汇报模式 + AI 经营分析（本地推演，不联网）
+   ========================================================= */
+let LAST_AI_TEXT = '';
+
+function pct1(v,t){ return (t>0) ? (v/t*100).toFixed(1)+'%' : '—'; }
+function grOf(cur,prev){ if(!(prev>0)) return null; return (cur-prev)/prev*100; }
+function cvOf(a){
+  const vs = (a.records||[]).map(r=>r.total).filter(v=>v>0);
+  if(vs.length<2) return null;
+  const m = vs.reduce((x,y)=>x+y,0)/vs.length;
+  if(!(m>0)) return null;
+  const sd = Math.sqrt(vs.reduce((s,v)=>s+(v-m)*(v-m),0)/vs.length);
+  return sd/m*100;
+}
+function daysBetween(from,to){
+  const d1 = new Date(from+'T00:00:00'), d2 = new Date(to+'T00:00:00');
+  return Math.round((d2-d1)/86400000)+1;
+}
+function stripTags(s){ return String(s).replace(/<[^>]+>/g,''); }
+
+/* ---------- 分析引擎 ---------- */
+function aiBuild(meta){
+  const a = meta.a, prev = meta.prev, kind = meta.kind;
+  const items = [], chips = [], advice = [];
+  const unitWord = meta.unitWord || (kind==='year' ? '全年' : (kind==='month' ? '本月' : '本区间'));
+  const prevWord = meta.prevLabel || (kind==='year' ? '上一年' : '上一时段');
+
+  if(!a.days || a.total<=0){
+    items.push({t:'本期暂无有效数据', p:'当前时段还没有录入净成交与成本。请先到「每日数据」按日录入，汇总表与 AI 分析会自动生成。'});
+    return {items:items, chips:chips, advice:advice};
+  }
+
+  const liveAll = a.selfLiveNet + a.coopLiveNet;
+  const cardAll = a.cardSelf + a.cardCoop;
+  const videoAll = a.videoSelf + a.videoCoop;
+  const termAll = a.termSelfTotal + a.termCoopTotal;
+  const roiAll  = roiOf(a.selfLiveNet, a.selfCost);
+  const avg = a.total / a.days;
+  const g = prev ? grOf(a.total, prev.total) : null;
+
+  /* 1 总体表现 */
+  let p1 = unitWord+'净成交 <b>'+fmtMoney(a.total)+'</b>，日均 <b>'+fmtMoney(avg)+'</b>，有效录入 <b>'+a.days+'</b> 天'+
+    (meta.spanDays ? '（时段共 '+meta.spanDays+' 天）' : '')+'。';
+  if(prev && prev.total>0){
+    p1 += '较'+prevWord+'（'+fmtMoney(prev.total)+'）'+(g>=0?'增长':'下降')+' <b'+(g<0?' class="neg"':'')+'>'+
+      Math.abs(g).toFixed(1)+'%</b>，折合 <b'+(g<0?' class="neg"':'')+'>'+(g>=0?'+':'−')+fmtMoney(Math.abs(a.total-prev.total))+'</b>。';
+  }else{
+    p1 += '缺少'+prevWord+'的完整数据，暂无法给出'+(kind==='year'?'同比':'环比')+'结论。';
+  }
+  if(meta.target>0){
+    const rate = a.total/meta.target*100, gap = meta.target - a.total;
+    p1 += '目标 '+fmtMoney(meta.target)+'，完成率 <b'+(rate>=100?'':' class="gold"')+'>'+rate.toFixed(1)+'%</b>，'+
+      (gap>0 ? ('尚差 <b class="gold">'+fmtMoney(gap)+'</b>') : ('已超额 <b>'+fmtMoney(-gap)+'</b>'));
+  }
+  items.push({t:'总体表现', p:p1});
+
+  /* 2 结构拆解 */
+  let p2 = '载体结构：直播间 <b>'+pct1(liveAll,a.total)+'</b>（'+fmtMoney(liveAll)+'）、商品卡 <b>'+pct1(cardAll,a.total)+
+    '</b>（'+fmtMoney(cardAll)+'）、短视频 <b>'+pct1(videoAll,a.total)+'</b>（'+fmtMoney(videoAll)+'）；'+
+    '自营占 <b>'+pct1(a.selfTotal,a.total)+'</b>，合作占 <b>'+pct1(a.coopTotal,a.total)+'</b>。';
+  if(prev && prev.total>0){
+    const dArr = [
+      {n:'直播间', d: liveAll - (prev.selfLiveNet + prev.coopLiveNet)},
+      {n:'商品卡', d: cardAll - (prev.cardSelf + prev.cardCoop)},
+      {n:'短视频', d: videoAll - (prev.videoSelf + prev.videoCoop)}
+    ].sort((x,y)=>y.d-x.d);
+    const top = dArr[0], bot = dArr[dArr.length-1];
+    p2 += '与'+prevWord+'相比，';
+    p2 += (top.d>0.005)
+      ? ('「'+top.n+'」贡献增量最大（<b>+'+fmtMoney(top.d)+'</b>）')
+      : (dArr.every(x=>Math.abs(x.d)<=0.005) ? '各载体与上期基本持平' : '各载体均出现不同程度下滑');
+    if(bot.d<-0.005 && bot.n!==top.n) p2 += '，「'+bot.n+'」回落 <b class="neg">'+fmtMoney(-bot.d)+'</b>，是主要拖累项';
+    p2 += '。';
+  }
+  items.push({t:'结构与增长来源', p:p2});
+
+  /* 3 直播间 */
+  const liveList = LIVES.map((nm,i)=>({name:nm, net:n(a.liveNetSelf[i]), cost:n(a.liveCostSelf[i]), roi:roiOf(n(a.liveNetSelf[i]), n(a.liveCostSelf[i]))}))
+    .sort((x,y)=>y.net-x.net);
+  const cr2 = a.selfLiveNet>0 ? (liveList[0].net+liveList[1].net)/a.selfLiveNet*100 : null;
+  let p3 = '';
+  if(a.selfLiveNet>0 || a.selfCost>0){
+    p3 = '自营四间直播间中，'+liveList[0].name+' 贡献最高（<b>'+fmtMoney(liveList[0].net)+'</b>，占自营直播 '+pct1(liveList[0].net,a.selfLiveNet)+
+      '）'+(liveList[0].roi!==null?('，ROI '+liveList[0].roi.toFixed(2)):'')+'；'+liveList[3].name+' 最低（'+fmtMoney(liveList[3].net)+'）';
+    if(cr2!==null) p3 += '。前二合计占 <b>'+cr2.toFixed(1)+'%</b>'+(cr2>=75?'，头部依赖度偏高':'，分布相对均衡');
+    p3 += '。';
+    const loss = liveList.filter(x=>x.cost>0 && x.roi!==null && x.roi<1);
+    if(loss.length) p3 += '已投成本但净成交未覆盖成本的直播间：'+loss.map(x=>'<b class="neg">'+x.name+'（ROI '+x.roi.toFixed(2)+'）</b>').join('、')+'，属亏损投放。';
+    else if(a.selfCost>0) p3 += '各直播间 ROI 均在 1 以上，投放效率健康。';
+    const zeroLive = liveList.filter(x=>x.net<=0 && x.cost<=0).map(x=>x.name);
+    if(zeroLive.length) p3 += '未产生任何数据的直播间：'+zeroLive.join('、')+'，若为停播请确认口径。';
+  }else{
+    p3 = '本期自营直播间尚无净成交与成本数据。';
+  }
+  items.push({t:'直播间表现', p:p3});
+
+  /* 4 终端 */
+  let p4 = '';
+  if(termAll>0){
+    const tl = TERMS.map((t,i)=>({name:t, v:n(a.termSelf[i])+n(a.termCoop[i])})).sort((x,y)=>y.v-x.v);
+    p4 = '终端结构：'+tl[0].name+' 为第一入口，占 <b>'+(tl[0].v/termAll*100).toFixed(1)+'%</b>（'+fmtMoney(tl[0].v)+'），前二合计 <b>'+
+      ((tl[0].v+tl[1].v)/termAll*100).toFixed(1)+'%</b>。';
+    const zeros = tl.filter(x=>x.v<=0).map(x=>x.name);
+    if(zeros.length) p4 += '本期无成交终端：'+zeros.join('、')+'。';
+    if(Math.abs(a.total-termAll)>0.005) p4 += '<b class="neg">按终端合计 '+fmtMoney(termAll)+'，与载体合计相差 '+fmtMoney(a.total-termAll)+'，存在录入不一致，需核对。</b>';
+  }else{
+    p4 = '本期未录入终端维度数据，终端结构无法分析（不影响载体侧合计）。';
+  }
+  items.push({t:'终端结构', p:p4});
+
+  /* 5 节奏 */
+  const recs = a.records || [];
+  const maxR = recs.reduce((m,r)=>r.total>m.total?r:m, recs[0]);
+  const minR = recs.reduce((m,r)=>r.total<m.total?r:m, recs[0]);
+  const cv = cvOf(a);
+  let p5 = '节奏：单日最高 '+maxR.date+'（<b>'+fmtMoney(maxR.total)+'</b>），最低 '+minR.date+'（'+fmtMoney(minR.total)+'）';
+  if(cv!==null) p5 += '，日间波动率 <b>'+cv.toFixed(1)+'%</b>'+(cv>60?'，起伏较大，需关注大促或断播造成的落差':(cv<25?'，节奏相当平稳':''));
+  p5 += '。';
+  const zeroDays = recs.filter(r=>r.total<=0).length;
+  if(zeroDays) p5 += '其中 <b>'+zeroDays+'</b> 天净成交为 0。';
+  if(kind==='year' && meta.months && meta.months.length){
+    const wd = meta.months.filter(x=>x.a.total>0);
+    if(wd.length){
+      const bestM = wd.slice().sort((x,y)=>y.a.total-x.a.total)[0];
+      p5 += '分月看，'+bestM.ym+' 表现最好（'+fmtMoney(bestM.a.total)+'，占全年 '+pct1(bestM.a.total,a.total)+'），共 <b>'+wd.length+'</b> 个月有数据。';
+    }
+  }
+  if(meta.spanDays && a.days<meta.spanDays){
+    if(kind==='year') p5 += '全年 '+meta.spanDays+' 天中有记录 <b>'+a.days+'</b> 天，其余日期暂无数据。';
+    else p5 += '时段内仍有 <b class="gold">'+(meta.spanDays-a.days)+'</b> 天未录入，当前汇总口径不完整。';
+  }
+  items.push({t:'节奏与稳定性', p:p5});
+
+  /* 6 效率与口径 */
+  let p6 = '自营直播成本 <b>'+fmtMoney(a.selfCost)+'</b>，对应净成交 <b>'+fmtMoney(a.selfLiveNet)+'</b>，整体净 ROI <b'+
+    (roiAll!==null && roiAll<1 ? ' class="neg"' : '')+'>'+(roiAll===null?'—':roiAll.toFixed(2))+'</b>。';
+  if(roiAll===null) p6 += '本期未录入自营直播成本，ROI 无法计算。';
+  else if(roiAll<1) p6 += '低于 1，意味着成本未收回，属亏损区间，应优先处理。';
+  else p6 += '处于 >1 的健康区间。';
+  if(a.total>0 && a.coopTotal/a.total>0.4) p6 += '合作净成交占 '+pct1(a.coopTotal,a.total)+'，该部分仅统计净成交、未计成本，因此整体 ROI 口径偏乐观，汇报时需单独说明。';
+  items.push({t:'效率与口径风险', p:p6});
+
+  /* 亮点 / 风险标签 */
+  if(g!==null && Math.abs(g)>=0.05) chips.push({t:'净成交'+(g>=0?'增长 +':'下降 ')+Math.abs(g).toFixed(1)+'%', k: g>=0?'':'warn'});
+  if(roiAll!==null) chips.push({t:'整体净 ROI '+roiAll.toFixed(2), k: roiAll>=1?'':'bad'});
+  if(meta.target>0 && a.total>=meta.target) chips.push({t:'目标已达成', k:''});
+  if(kind!=='year' && meta.spanDays && a.days<meta.spanDays) chips.push({t:'缺 '+(meta.spanDays-a.days)+' 天录入', k:'warn'});
+  const lossCnt = liveList.filter(x=>x.cost>0 && x.roi!==null && x.roi<1).length;
+  if(lossCnt) chips.push({t:lossCnt+' 间直播 ROI<1', k:'bad'});
+  if(termAll>0 && Math.abs(a.total-termAll)>0.005) chips.push({t:'终端/载体不平', k:'bad'});
+  if(termAll>0 && (TERMS.map((t,i)=>({v:n(a.termSelf[i])+n(a.termCoop[i])})).sort((x,y)=>y.v-x.v)[0].v/termAll)>0.6) chips.push({t:'单终端占比 >60%', k:'warn'});
+
+  /* 建议 */
+  if(meta.target>0 && a.total<meta.target){
+    const left = meta.spanDays ? (meta.spanDays - a.days) : 0;
+    if(left>0) advice.push('距目标还差 <b>'+fmtMoney(meta.target-a.total)+'</b>，剩余 '+left+' 天需日均 <b>'+fmtMoney((meta.target-a.total)/left)+'</b> 才能达标，建议按日拆解到直播间排期与投放。');
+    else advice.push('本期目标差额 <b>'+fmtMoney(meta.target-a.total)+'</b>，下期把目标前置拆到每周，避免月末冲量。');
+  }
+  if(lossCnt){
+    const names = liveList.filter(x=>x.cost>0 && x.roi!==null && x.roi<1).map(x=>x.name).join('、');
+    advice.push('优先止损 '+names+'：核对投放消耗与货盘转化，把预算和时段让给 ROI 更高的直播间。');
+  }
+  if(cr2!==null && cr2>=75) advice.push('自营直播对 '+liveList[0].name+' 依赖过高（前二占 '+cr2.toFixed(1)+'%），建议培育第二增长间，分散单点波动。');
+  if(termAll>0){
+    const t0 = TERMS.map((t,i)=>({name:t, v:n(a.termSelf[i])+n(a.termCoop[i])})).sort((x,y)=>y.v-x.v)[0];
+    if(t0.v/termAll>0.6) advice.push(t0.name+' 单终端占 '+(t0.v/termAll*100).toFixed(1)+'%，建议用短视频或第二终端做增量测试，降低入口风险。');
+  }
+  if(cardAll>0 && a.total>0 && cardAll/a.total>=0.25) advice.push('商品卡贡献 '+pct1(cardAll,a.total)+'，是稳定基本盘，保持商卡素材更新频率与价格竞争力即可。');
+  if(kind!=='year' && meta.spanDays && a.days<meta.spanDays) advice.push('补齐缺失的 '+(meta.spanDays-a.days)+' 天数据后再对外出报表，否则日均与占比会被低估。');
+
+  return {items:items, chips:chips.slice(0,5), advice:advice.slice(0,3)};
+}
+
+/* ---------- 渲染 AI 卡 ---------- */
+function aiCardHtml(meta){
+  const r = aiBuild(meta);
+  LAST_AI_TEXT = '【'+meta.title+'】期间：'+meta.period+'\n\n' +
+    r.items.map((it,i)=>(i+1)+'. '+it.t+'：'+stripTags(it.p)).join('\n') +
+    (r.advice.length ? '\n\n建议动作：\n'+r.advice.map((x,i)=>(i+1)+'. '+stripTags(x)).join('\n') : '');
+
+  const chips = r.chips.map(c=>'<span class="ai-chip '+(c.k||'')+'">'+esc(c.t)+'</span>').join('');
+  const items = r.items.map((it,i)=>
+    '<div class="ai-item"><div class="ai-num">'+(i+1)+'</div><div><h4>'+esc(it.t)+'</h4><p>'+it.p+'</p></div></div>').join('');
+  const adv = r.advice.length ? '<div class="ai-advice"><h5>建 议 动 作</h5><ol>'+r.advice.map(x=>'<li>'+x+'</li>').join('')+'</ol></div>' : '';
+  return '<section class="ai-card" id="aiCard">'+
+    '<div class="ai-card-h"><div class="ai-mark">AI</div><h3>AI 经营分析</h3>'+
+      '<span class="ai-src">基于 '+(meta.a.days||0)+' 天录入数据实时推演</span>'+
+      '<button class="ai-mini" data-ai-copy>复制结论</button></div>'+
+    (chips ? '<div class="ai-chips">'+chips+'</div>' : '')+
+    '<div class="ai-list">'+items+'</div>'+ adv +
+    '<div class="ai-foot">分析由页面内置算法在本地完成，数据不上传服务器；结论仅基于已录入的净成交与成本，供经营复盘与汇报参考。</div>'+
+  '</section>';
+}
+
+/* ---------- 套用汇报样式 ---------- */
+function applyReport(meta, opt){
+  const view = document.getElementById('view');
+  if(!view) return;
+  view.classList.add('report');
+  if(!opt || opt.tables !== false){
+    view.querySelectorAll('.table-wrap table').forEach(t=>t.classList.add('rpt-t'));
+  }
+
+  const shop = SHOPS.find(s=>s.id===UI.shop);
+  const now = new Date();
+  const stamp = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+  const head = document.createElement('section');
+  head.className = 'rpt-head';
+  head.innerHTML = '<div class="rpt-head-row">'+
+      '<div><div class="rpt-eyebrow">DETTOL OPS · BUSINESS REPORT</div>'+
+        '<div class="rpt-title">'+(shop?esc(shop.name):'—')+' <em>· '+esc(meta.title)+'</em></div>'+
+        '<div class="rpt-note">'+meta.note+'</div></div>'+
+      '<div class="rpt-side">统计期间 <b>'+esc(meta.period)+'</b><br>'+
+        '有效录入 <b>'+(meta.a.days||0)+'</b> 天 / 共 '+(meta.spanDays||meta.a.days||0)+' 天<br>'+
+        '生成时间 <b>'+stamp+'</b>'+
+        '<div class="rpt-actions"><button class="rpt-btn" id="btnCopyAi">复制分析结论</button>'+
+        '<button class="rpt-btn" id="btnPrint">打印 / 导出 PDF</button></div>'+
+      '</div></div>';
+  view.insertBefore(head, view.firstChild);
+
+  const holder = document.createElement('div');
+  holder.innerHTML = aiCardHtml(meta);
+  const card = holder.firstElementChild;
+  const kpis = view.querySelector('.kpis');
+  if(kpis && kpis.nextSibling) view.insertBefore(card, kpis.nextSibling);
+  else if(kpis) view.appendChild(card);
+  else view.insertBefore(card, head.nextSibling);
+}
+
+function copyAiText(){
+  const txt = LAST_AI_TEXT || '';
+  if(!txt) return;
+  const done = ()=>{
+    const b = document.getElementById('btnCopyAi');
+    if(!b) return;
+    const old = b.textContent;
+    b.textContent = '已复制 ✓';
+    setTimeout(()=>{ b.textContent = old; }, 1400);
+  };
+  if(fallbackCopy(txt)){ done(); return; }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(()=>{ showAiText(txt); });
+  }else{ showAiText(txt); }
+}
+function fallbackCopy(txt){
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(err){ ok = false; }
+  ta.remove();
+  return ok;
+}
+function showAiText(txt){
+  const card = document.getElementById('aiCard');
+  if(!card) return;
+  if(document.getElementById('aiTextBox')){ document.getElementById('aiTextBox').remove(); return; }
+  const box = document.createElement('div');
+  box.id = 'aiTextBox';
+  box.style.cssText = 'padding:0 22px 18px';
+  box.innerHTML = '<textarea readonly style="width:100%;height:180px;font-size:12px;line-height:1.8;color:#3C4B47;'+
+    'border:1px solid #D8E7E1;border-radius:10px;padding:12px;font-family:inherit;background:#FBFDFC;resize:vertical"></textarea>';
+  box.firstChild.value = txt;
+  card.appendChild(box);
+  box.firstChild.focus(); box.firstChild.select();
+}
+
+/* =========================================================
+   主渲染与事件
+   ========================================================= */
+function render(){
+  renderShell();
+  if(UI.page==='daily') renderDaily();
+  else if(UI.page==='compare') renderCompare();
+  else if(UI.page==='range') renderRange();
+  else if(UI.page==='month') renderMonth();
+  else renderYear();
+}
+
+function addDays(dateStr, d){
+  const dt = new Date(dateStr + 'T00:00:00');
+  dt.setDate(dt.getDate() + d);
+  return dt.getFullYear() + '-' + pad(dt.getMonth()+1) + '-' + pad(dt.getDate());
+}
+
+function parseNum(raw){
+  const t = String(raw).replace(/[,，\s¥]/g,'');
+  if(t==='') return { ok:true, val:null };
+  const x = Number(t);
+  if(!isFinite(x)) return { ok:false, val:null };
+  return { ok:true, val:x };
+}
+
+document.addEventListener('input', e=>{
+  const el = e.target;
+  if(el.matches('input.num[data-k]')){
+    const r = parseNum(el.value);
+    el.classList.toggle('bad', !r.ok);
+    if(!r.ok) return;
+    const rec = getRec(UI.shop, UI.date, true);
+    setPath(rec, el.dataset.k, r.val);
+    rec.updatedAt = new Date().toISOString();
+    saveDB();
+    updateDailyDerived();
+    return;
+  }
+  if(el.id==='monthTarget'){
+    const r = parseNum(el.value);
+    el.classList.toggle('bad', !r.ok);
+    if(!r.ok) return;
+    const s = shopStore(UI.shop);
+    if(r.val===null) delete s.monthTarget[UI.month]; else s.monthTarget[UI.month] = r.val;
+    saveDB();
+    // 只更新受影响的 KPI，避免打断输入
+    const a = aggMonth(UI.shop, UI.month);
+    const t = r.val||0;
+    const elT = document.getElementById('kMTarget');
+    if(elT) elT.textContent = t>0 ? (fmtMoney(t)+' / '+(t>0?(a.total/t*100).toFixed(1)+'%':'—')) : '未设置';
+    return;
+  }
+  if(el.id==='yearTarget'){
+    const r = parseNum(el.value);
+    el.classList.toggle('bad', !r.ok);
+    if(!r.ok) return;
+    const s = shopStore(UI.shop);
+    if(r.val===null) delete s.yearTarget[UI.year]; else s.yearTarget[UI.year] = r.val;
+    saveDB();
+    const t = r.val||0;
+    const ty = aggYear(UI.shop, UI.year).tot;
+    const elT = document.getElementById('kYTarget');
+    if(elT) elT.textContent = t>0 ? (fmtMoney(t)+' / '+(ty.total/t*100).toFixed(1)+'%') : '未设置';
+    const elR = document.getElementById('yTotalRate');
+    if(elR) elR.textContent = t>0 ? (ty.total/t*100).toFixed(1)+'%' : '—';
+    return;
+  }
+});
+
+document.addEventListener('change', e=>{
+  const el = e.target;
+  if(el.id==='dateInput'){ UI.date = el.value || todayStr(); render(); return; }
+  if(el.id==='rangeFrom'){ UI.rangeFrom = el.value || UI.rangeFrom; if(UI.rangeFrom > UI.rangeTo) UI.rangeTo = UI.rangeFrom; render(); return; }
+  if(el.id==='rangeTo'){ UI.rangeTo = el.value || UI.rangeTo; if(UI.rangeTo < UI.rangeFrom) UI.rangeFrom = UI.rangeTo; render(); return; }
+  if(el.id==='cmpMonthA'){ UI.cmpMonthA = el.value || UI.cmpMonthA; render(); return; }
+  if(el.id==='cmpMonthB'){ UI.cmpMonthB = el.value || UI.cmpMonthB; render(); return; }
+  if(el.id==='cmpYearA'){
+    const y = parseInt(el.value,10);
+    if(y>=2020 && y<=2099) UI.cmpYearA = String(y);
+    render(); return;
+  }
+  if(el.id==='cmpYearB'){
+    const y = parseInt(el.value,10);
+    if(y>=2020 && y<=2099) UI.cmpYearB = String(y);
+    render(); return;
+  }
+  if(el.id==='monthInput'){ UI.month = el.value || todayStr().slice(0,7); render(); return; }
+  if(el.id==='yearInput'){
+    const y = parseInt(el.value,10);
+    UI.year = (y>=2020 && y<=2099) ? String(y) : todayStr().slice(0,4);
+    render(); return;
+  }
+  if(el.id==='fileImport'){ handleImport(el.files && el.files[0]); el.value=''; return; }
+});
+
+document.addEventListener('click', e=>{
+  const shopEl = e.target.closest('.shop-item');
+  if(shopEl){ UI.shop = shopEl.dataset.shop; render(); return; }
+  const navEl = e.target.closest('.nav-item');
+  if(navEl){ UI.page = navEl.dataset.page; render(); return; }
+  const segEl = e.target.closest('#dviewSeg button');
+  if(segEl){ UI.dview = segEl.dataset.v; render(); return; }
+  const preEl = e.target.closest('#rangePreset button');
+  if(preEl){
+    const t = todayStr();
+    const mode = preEl.dataset.range;
+    if(mode==='mtd'){ UI.rangeFrom = t.slice(0,7)+'-01'; UI.rangeTo = t; }
+    else if(mode==='d7'){ UI.rangeFrom = addDays(t,-6); UI.rangeTo = t; }
+    else { UI.rangeFrom = addDays(t,-29); UI.rangeTo = t; }
+    render(); return;
+  }
+  const modeEl = e.target.closest('#cmpModeSeg button');
+  if(modeEl){ UI.cmpMode = modeEl.dataset.m; render(); return; }
+  const cmpEl = e.target.closest('#cmpPreset button');
+  if(cmpEl){
+    const t = todayStr();
+    const p = cmpEl.dataset.p;
+    if(p==='yoy'){
+      UI.cmpMode='year';
+      UI.cmpYearA = t.slice(0,4);
+      UI.cmpYearB = String(+t.slice(0,4)-1);
+    }else if(p==='mom'){
+      UI.cmpMode='month';
+      UI.cmpMonthA = t.slice(0,7);
+      UI.cmpMonthB = ymShift(t.slice(0,7), -1);
+    }else{
+      UI.cmpMode='month';
+      UI.cmpMonthA = ymShift(t.slice(0,7), -1);
+      UI.cmpMonthB = ymShift(t.slice(0,7), -2);
+    }
+    render(); return;
+  }
+  const editEl = e.target.closest('[data-edit-date]');
+  if(editEl){ UI.date = editEl.dataset.editDate; UI.page='daily'; render(); return; }
+  if(e.target.id==='btnPrint'){ window.print(); return; }
+  if(e.target.id==='btnCopyAi' || e.target.closest('[data-ai-copy]')){ copyAiText(); return; }
+  if(e.target.id==='btnExport'){ exportJSON(); return; }
+  if(e.target.id==='btnImport'){ document.getElementById('fileImport').click(); return; }
+});
+
+/* =========================================================
+   导入 / 导出
+   ========================================================= */
+function exportJSON(){
+  const blob = new Blob([JSON.stringify(DB,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '滴露店铺数据备份_' + todayStr() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+}
+function handleImport(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const d = JSON.parse(String(reader.result));
+      if(!d || !d.shops) throw new Error('格式不正确');
+      if(SYNC.mode === 'server' && !confirm('导入会用备份文件覆盖云端数据库中的现有数据，确定继续？')) return;
+      DB = d;
+      if(SYNC.mode === 'server'){
+        fetch('api/replace', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ doc: d }) })
+          .then(x=>x.json())
+          .then(res=>{
+            if(res && res.ok){ SYNC.snap = dbClone(DB); setSync('on','已覆盖云端数据库 · ' + clockNow()); }
+            else setSync('err','云端覆盖失败，仅本机生效');
+          })
+          .catch(()=>setSync('err','云端覆盖失败，仅本机生效'));
+      }else{
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }catch(e){}
+      }
+      render();
+    }catch(err){
+      alert('导入失败：文件不是有效的数据备份。');
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+/* =========================================================
+   登录与成员管理
+   ========================================================= */
+const AUTH = { user:null, needSetup:false };
+function authEl(id){ return document.getElementById(id); }
+function setSideNote(txt){
+  const el = document.querySelector('.side-note');
+  if(el) el.textContent = txt;
+}
+function applyAuthUser(u){
+  AUTH.user = u;
+  const chip = authEl('userChip');
+  if(chip){
+    authEl('uAvatar').textContent = (u && u.username ? u.username[0] : '·');
+    authEl('uName').textContent = u ? u.username : '未登录';
+    authEl('uRole').textContent = u ? (u.role === 'admin' ? '管理员' : '普通成员') : '—';
+    const bu = authEl('btnUsers'); if(bu) bu.hidden = !(u && u.role === 'admin');
+    const bi = authEl('btnImport'); const be = authEl('btnExport');
+    if(bi){ bi.disabled = !(u && u.role === 'admin'); bi.title = (u && u.role === 'admin') ? '' : '仅管理员可导入覆盖数据库'; bi.style.opacity = (u && u.role === 'admin') ? '' : '.45'; }
+    if(be){ be.title = '导出当前数据快照（JSON）'; }
+  }
+}
+function showAuthCard(needSetup, msg){
+  AUTH.needSetup = !!needSetup;
+  const w = authEl('authWrap'); if(!w) return;
+  w.hidden = false;
+  authEl('auPass2Wrap').hidden = !needSetup;
+  authEl('authTitle').textContent = needSetup ? '创建管理员账号' : '账号登录';
+  authEl('authTip').textContent = needSetup ? '首次使用：先创建一个管理员账号，之后用它给同事分配账号。' : '请输入账号密码登录，数据由团队共用。';
+  authEl('authBtn').textContent = needSetup ? '创建并登录' : '登录';
+  authEl('authFoot').textContent = needSetup ? '管理员可新增成员、重置密码' : '账号由管理员分配 · 数据存于团队数据库';
+  authEl('authErr').textContent = msg || '';
+  setTimeout(()=>{ try{ authEl('auName').focus(); }catch(e){} }, 60);
+}
+function hideAuthCard(){
+  const w = authEl('authWrap'); if(w) w.hidden = true;
+  authEl('authErr').textContent = '';
+  const f = authEl('authForm'); if(f) f.reset();
+}
+function requireLogin(msg){
+  AUTH.user = null;
+  applyAuthUser(null);
+  const app = document.querySelector('.app'); if(app) app.style.filter = 'blur(4px)';
+  showAuthCard(false, msg || '');
+}
+async function localMode(reason){
+  const app = document.querySelector('.app');
+  if(app) app.style.filter = '';
+  hideAuthCard();
+  applyAuthUser(null);
+  if(document.getElementById('uName')) document.getElementById('uName').textContent = '本地模式';
+  if(document.getElementById('uRole')) document.getElementById('uRole').textContent = '数据仅存本机';
+  SYNC.mode = 'local';
+  setSideNote('数据保存在本机浏览器，换电脑或清理缓存前请先导出备份。');
+  await syncInit();
+  if(reason) setSync('warn', reason);
+}
+async function bootAuth(){
+  const app = document.querySelector('.app');
+  try{
+    const r = await fetch('api/me', { cache:'no-store' });
+    const ct = String(r.headers.get('content-type') || '');
+    if(!ct.includes('application/json')){
+      // 纯静态托管（没有服务端 API）：退回本地模式，不显示登录
+      await localMode('本地模式 · 数据仅存本机');
+      return;
+    }
+    const d = await r.json().catch(()=>({}));
+    if(r.ok && d && d.ok && d.user){
+      applyAuthUser(d.user);
+      hideAuthCard();
+      if(app) app.style.filter = '';
+      setSideNote('数据实时写入云端数据库，多人共用同一份；断网时先暂存本地，联网后自动补传。');
+      await syncInit();
+      return;
+    }
+    if(app) app.style.filter = 'blur(4px)';
+    showAuthCard(!!d.needSetup, '');
+  }catch(e){
+    // 完全没有服务端：同样退回本地模式
+    await localMode('未连接服务器 · 数据仅存本机');
+  }
+}
+async function doAuthSubmit(ev){
+  ev.preventDefault();
+  const btn = authEl('authBtn');
+  const name = authEl('auName').value.trim();
+  const pass = authEl('auPass').value;
+  const pass2 = authEl('auPass2').value;
+  authEl('authErr').textContent = '';
+  if(!name || !pass){ authEl('authErr').textContent = '请输入用户名和密码'; return; }
+  if(AUTH.needSetup){
+    if(pass.length < 6){ authEl('authErr').textContent = '密码至少 6 位'; return; }
+    if(pass !== pass2){ authEl('authErr').textContent = '两次输入的密码不一致'; return; }
+  }
+  btn.disabled = true;
+  btn.textContent = AUTH.needSetup ? '创建中…' : '登录中…';
+  try{
+    const url = AUTH.needSetup ? 'api/setup' : 'api/login';
+    const r = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ username:name, password:pass }) });
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok || !d.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+    applyAuthUser(d.user);
+    hideAuthCard();
+    const app = document.querySelector('.app'); if(app) app.style.filter = '';
+    setSideNote('数据实时写入云端数据库，多人共用同一份；断网时先暂存本地，联网后自动补传。');
+    SYNC.mode = 'local';
+    await syncInit();
+  }catch(e){
+    authEl('authErr').textContent = e.message || '登录失败';
+  }finally{
+    btn.disabled = false;
+    btn.textContent = AUTH.needSetup ? '创建并登录' : '登录';
+  }
+}
+async function doLogout(){
+  if(!confirm('确定退出登录？')) return;
+  try{ await fetch('api/logout', { method:'POST' }); }catch(e){}
+  AUTH.user = null;
+  applyAuthUser(null);
+  SYNC.mode = 'local';
+  DB = { version:1, shops:{} };
+  render();
+  requireLogin('');
+}
+
+/* ---- 成员管理 ---- */
+function openUsers(){
+  if(!AUTH.user || AUTH.user.role !== 'admin') return;
+  authEl('userModal').hidden = false;
+  authEl('uMsg').textContent = '';
+  loadUsers();
+}
+function closeUsers(){ authEl('userModal').hidden = true; }
+async function loadUsers(){
+  const box = authEl('uList');
+  box.innerHTML = '<p class="sub" style="margin:6px 0">加载中…</p>';
+  try{
+    const r = await fetch('api/users', { cache:'no-store' });
+    const d = await r.json();
+    if(!r.ok || !d.ok) throw new Error((d && d.error) || '加载失败');
+    if(!d.users.length){ box.innerHTML = '<p class="sub">暂无成员</p>'; return; }
+    box.innerHTML = d.users.map(u=>{
+      const dstr = u.created_at ? String(u.created_at).slice(0,10) : '';
+      return '<div class="u-row">'+
+        '<span class="nm">'+esc(u.username)+'</span>'+
+        '<span class="rl'+(u.role==='admin'?' admin':'')+'">'+(u.role==='admin'?'管理员':'成员')+'</span>'+
+        '<span class="tm">'+dstr+'</span>'+
+        '<button type="button" data-pwd="'+u.id+'">重置密码</button>'+
+        '<button type="button" class="del" data-del="'+u.id+'">删除</button>'+
+      '</div>';
+    }).join('');
+  }catch(e){
+    box.innerHTML = '<p class="sub" style="color:#C0504A">'+esc(e.message)+'</p>';
+  }
+}
+function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+async function addUser(){
+  const name = authEl('nuName').value.trim();
+  const pass = authEl('nuPass').value;
+  const role = authEl('nuRole').value;
+  const msg = authEl('uMsg');
+  msg.style.color = '#C0504A';
+  if(!name || pass.length < 6){ msg.textContent = '请填写用户名，密码至少 6 位'; return; }
+  try{
+    const r = await fetch('api/users', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ username:name, password:pass, role }) });
+    const d = await r.json();
+    if(!r.ok || !d.ok) throw new Error((d && d.error) || '新增失败');
+    authEl('nuName').value = ''; authEl('nuPass').value = '';
+    msg.style.color = '#0E7C66'; msg.textContent = '已新增：' + name;
+    loadUsers();
+  }catch(e){ msg.textContent = e.message; }
+}
+async function resetPwd(id){
+  const p = prompt('输入新密码（至少 6 位）：');
+  if(!p) return;
+  if(p.length < 6){ alert('密码至少 6 位'); return; }
+  const msg = authEl('uMsg');
+  try{
+    const r = await fetch('api/users/' + encodeURIComponent(id) + '/password', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ password:p }) });
+    const d = await r.json();
+    if(!r.ok || !d.ok) throw new Error((d && d.error) || '重置失败');
+    msg.style.color = '#0E7C66'; msg.textContent = '密码已重置，该账号需重新登录';
+  }catch(e){ msg.style.color = '#C0504A'; msg.textContent = e.message; }
+}
+async function delUser(id, name){
+  if(!confirm('确定删除成员「' + name + '」？其登录状态会立即失效。')) return;
+  const msg = authEl('uMsg');
+  try{
+    const r = await fetch('api/users/' + encodeURIComponent(id), { method:'DELETE' });
+    const d = await r.json();
+    if(!r.ok || !d.ok) throw new Error((d && d.error) || '删除失败');
+    msg.style.color = '#0E7C66'; msg.textContent = '已删除：' + name;
+    loadUsers();
+  }catch(e){ msg.style.color = '#C0504A'; msg.textContent = e.message; }
+}
+
+/* 认证相关事件 */
+document.getElementById('authForm').addEventListener('submit', doAuthSubmit);
+document.getElementById('btnLogout').addEventListener('click', doLogout);
+document.getElementById('btnUsers').addEventListener('click', openUsers);
+document.getElementById('uClose').addEventListener('click', closeUsers);
+document.getElementById('nuAdd').addEventListener('click', addUser);
+document.getElementById('userModal').addEventListener('click', e=>{ if(e.target.id === 'userModal') closeUsers(); });
+document.getElementById('uList').addEventListener('click', e=>{
+  const p = e.target.closest('[data-pwd]');
+  if(p){ resetPwd(p.dataset.pwd); return; }
+  const d = e.target.closest('[data-del]');
+  if(d){
+    const row = d.closest('.u-row');
+    const nm = row ? (row.querySelector('.nm') || {}).textContent : '';
+    delUser(d.dataset.del, nm || '该成员');
+  }
+});
+const _origImportClick = document.getElementById('btnImport');
+if(_origImportClick){
+  _origImportClick.addEventListener('click', e=>{
+    if(!AUTH.user || AUTH.user.role !== 'admin'){ e.stopImmediatePropagation(); e.preventDefault(); alert('仅管理员可导入备份覆盖数据库'); }
+  }, true);
+}
+
+/* 启动 */
+render();
+bootAuth();
+</script>
+</body>
+</html>
